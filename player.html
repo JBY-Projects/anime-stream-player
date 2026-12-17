@@ -2,111 +2,204 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>anime player — search</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>anime player</title>
   <style>
-    body { background:#111; color:#eee; font-family:system-ui,sans-serif;
-           margin:0; padding:24px; display:flex; flex-direction:column;
-           align-items:center; gap:14px; }
-    video { background:#000; border-radius:8px; max-width:96vw; }
-    .row { display:flex; gap:8px; align-items:center; }
-    input, button, select { padding:8px 10px; border-radius:6px; border:1px solid #333;
-                            background:#1c1c1c; color:#eee; font-size:14px; }
-    #results { display:flex; flex-direction:column; gap:4px; width:min(720px,96vw); }
-    .item { padding:6px 10px; border-radius:6px; background:#1a1a1a; cursor:pointer; }
-    .item:hover { background:#262626; }
-    #status { font-size:13px; opacity:.7; }
-    #eps { max-height:180px; overflow-y:auto; width:min(720px,96vw);
-           display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:4px; }
-    .ep { padding:6px; text-align:center; background:#1a1a1a; border-radius:6px;
-          cursor:pointer; font-size:13px; }
-    .ep:hover { background:#2a2a2a; }
+    * { box-sizing: border-box; }
+    body {
+      background: #111; color: #eee; font-family: system-ui, sans-serif;
+      margin: 0; padding: 16px; display: flex; gap: 16px;
+      height: 100vh; overflow: hidden;
+    }
+    .left {
+      flex: 1 1 65%; display: flex; flex-direction: column; gap: 10px;
+      min-width: 0;
+    }
+    .right {
+      flex: 1 1 35%; display: flex; flex-direction: column; gap: 10px;
+      min-width: 280px; max-width: 420px;
+    }
+    video {
+      background: #000; border-radius: 8px; width: 100%;
+      max-height: 60vh; outline: none;
+    }
+    #status {
+      font-size: 13px; opacity: .85; padding: 6px 10px;
+      background: #1a1a1a; border-radius: 6px; word-break: break-word;
+    }
+    .row { display: flex; gap: 8px; }
+    input, button {
+      padding: 8px 10px; border-radius: 6px; border: 1px solid #333;
+      background: #1c1c1c; color: #eee; font-size: 14px;
+    }
+    input { flex: 1; min-width: 0; }
+    button { cursor: pointer; }
+    button:hover { background: #2a2a2a; }
+
+    .panel-title {
+      font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+      opacity: .55; margin: 4px 0 2px;
+    }
+
+    #results, #eps {
+      flex: 1; overflow-y: auto; background: #151515; border-radius: 8px;
+      padding: 6px; display: flex; flex-direction: column; gap: 4px;
+    }
+    #eps {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+      align-content: start; gap: 4px;
+    }
+    .item {
+      padding: 8px 10px; border-radius: 6px; background: #1d1d1d;
+      cursor: pointer; font-size: 14px; flex-shrink: 0;
+    }
+    .item:hover { background: #292929; }
+    .item.active { background: #2f4f7f; }
+    .ep {
+      padding: 8px 4px; text-align: center; background: #1d1d1d;
+      border-radius: 6px; cursor: pointer; font-size: 13px;
+    }
+    .ep:hover { background: #292929; }
+    .ep.active { background: #2f4f7f; font-weight: 600; }
   </style>
 </head>
 <body>
 
-  <video id="v" controls playsinline width="960"></video>
-  <div id="status">search an anime to begin</div>
-
-  <div class="row">
-    <input id="q" placeholder="search anime..." size="30">
-    <button onclick="doSearch()">search</button>
+  <!-- LEFT: player -->
+  <div class="left">
+    <video id="v" controls playsinline></video>
+    <div id="status">search an anime to begin</div>
+    <div class="row">
+      <input id="q" placeholder="search anime..." value="one piece">
+      <button onclick="doSearch()">search</button>
+    </div>
   </div>
 
-  <div id="results"></div>
-  <div id="eps"></div>
+  <!-- RIGHT: results + episodes -->
+  <div class="right">
+    <div class="panel-title">results</div>
+    <div id="results"></div>
+    <div class="panel-title">episodes</div>
+    <div id="eps"></div>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
     const API = "http://localhost:3000";
-    let hls = null, currentAnimeId = null;
+    let hls = null;
+    let currentAnimeId = null;
+
+    function setStatus(msg) {
+      document.getElementById("status").textContent = msg;
+    }
 
     async function doSearch() {
       const q = document.getElementById("q").value.trim();
       if (!q) return;
-      const status = document.getElementById("status");
-      status.textContent = "searching...";
-      const r = await fetch(`${API}/api/anime/search?q=${encodeURIComponent(q)}`);
-      const j = await r.json();
-      const box = document.getElementById("results");
-      box.innerHTML = "";
+      setStatus("searching...");
       document.getElementById("eps").innerHTML = "";
-      status.textContent = `${j.results.length} results`;
-      for (const hit of j.results) {
-        const m = hit.href.match(/-(\d+)(?:\?|$)/);
-        if (!m) continue;
-        const id = m[1];
-        const d = document.createElement("div");
-        d.className = "item";
-        d.textContent = hit.title;
-        d.onclick = () => loadEpisodes(id, hit.title);
-        box.appendChild(d);
+      document.getElementById("results").innerHTML = "";
+
+      try {
+        const r = await fetch(`${API}/api/anime/search?q=${encodeURIComponent(q)}`);
+        const j = await r.json();
+        const box = document.getElementById("results");
+        setStatus(`${j.results.length} results`);
+        for (const hit of j.results) {
+          const m = hit.href.match(/-(\d+)(?:\?|$)/);
+          if (!m) continue;
+          const id = m[1];
+          const d = document.createElement("div");
+          d.className = "item";
+          d.textContent = hit.title;
+          d.dataset.id = id;
+          d.onclick = () => {
+            document.querySelectorAll(".item").forEach(x => x.classList.remove("active"));
+            d.classList.add("active");
+            loadEpisodes(id, hit.title);
+          };
+          box.appendChild(d);
+        }
+      } catch (e) {
+        setStatus("search failed: " + e.message);
       }
     }
 
     async function loadEpisodes(animeId, title) {
       currentAnimeId = animeId;
-      const status = document.getElementById("status");
-      status.textContent = `loading episodes for ${title}...`;
-      const r = await fetch(`${API}/api/anime/${animeId}/episodes`);
-      const j = await r.json();
+      setStatus(`loading episodes for ${title}...`);
       const box = document.getElementById("eps");
       box.innerHTML = "";
-      status.textContent = `${title} — ${j.episodes.length} episodes`;
-      for (const ep of j.episodes) {
-        const d = document.createElement("div");
-        d.className = "ep";
-        d.textContent = ep.num;
-        d.onclick = () => playEpisode(animeId, ep.num);
-        box.appendChild(d);
+      try {
+        const r = await fetch(`${API}/api/anime/${animeId}/episodes`);
+        const j = await r.json();
+        if (!j.episodes || !j.episodes.length) {
+          setStatus(`no episodes found for ${title}`);
+          return;
+        }
+        setStatus(`${title} — ${j.episodes.length} episodes`);
+        for (const ep of j.episodes) {
+          const d = document.createElement("div");
+          d.className = "ep";
+          d.textContent = ep.num;
+          d.onclick = () => {
+            document.querySelectorAll(".ep").forEach(x => x.classList.remove("active"));
+            d.classList.add("active");
+            playEpisode(animeId, ep.num);
+          };
+          box.appendChild(d);
+        }
+      } catch (e) {
+        setStatus("episode fetch failed: " + e.message);
       }
     }
 
     async function playEpisode(animeId, ep) {
-      const status = document.getElementById("status");
       const v = document.getElementById("v");
       if (hls) { hls.destroy(); hls = null; }
-      status.textContent = `resolving ep ${ep}...`;
-      const r = await fetch(`${API}/api/anime/${animeId}/stream?ep=${ep}`);
-      const j = await r.json();
-      if (!j.manifest) { status.textContent = "no manifest: " + (j.error || "?"); return; }
-      const url = API + j.manifest;
-      status.textContent = `ep ${j.episode} | server ${j.server}`;
-      if (Hls.isSupported()) {
-        hls = new Hls();
-        hls.loadSource(url);
-        hls.attachMedia(v);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(()=>{}));
-        hls.on(Hls.Events.ERROR, (_, d) => {
-          if (d.fatal) status.textContent = "hls error: " + d.type + "/" + d.details;
-        });
-      } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
-        v.src = url; v.play().catch(()=>{});
+      setStatus(`resolving ep ${ep}...`);
+
+      try {
+        const r = await fetch(`${API}/api/anime/${animeId}/stream?ep=${ep}`);
+        const j = await r.json();
+        if (!j.manifest) {
+          setStatus("no manifest: " + JSON.stringify(j));
+          return;
+        }
+        const url = API + j.manifest;
+        setStatus(`ep ${j.episode} | server ${j.server} | loading...`);
+
+        if (Hls.isSupported()) {
+          hls = new Hls({ enableWorker: true });
+          hls.loadSource(url);
+          hls.attachMedia(v);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            setStatus(`ep ${j.episode} | server ${j.server} | ready`);
+            v.play().catch(() => {});
+          });
+          hls.on(Hls.Events.ERROR, (_, data) => {
+            console.error("hls error", data);
+            if (data.fatal) {
+              setStatus(`hls error: ${data.type} / ${data.details}`);
+            }
+          });
+        } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
+          v.src = url;
+          v.addEventListener("loadedmetadata", () => v.play().catch(()=>{}), { once: true });
+        } else {
+          setStatus("HLS not supported in this browser");
+        }
+      } catch (e) {
+        setStatus("stream failed: " + e.message);
       }
     }
 
     document.getElementById("q").addEventListener("keydown", e => {
       if (e.key === "Enter") doSearch();
     });
+
+    // auto-search one piece on load
+    doSearch();
   </script>
 </body>
 </html>
