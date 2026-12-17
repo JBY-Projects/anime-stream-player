@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>anime player — search</title>
+  <style>
+    body { background:#111; color:#eee; font-family:system-ui,sans-serif;
+           margin:0; padding:24px; display:flex; flex-direction:column;
+           align-items:center; gap:14px; }
+    video { background:#000; border-radius:8px; max-width:96vw; }
+    .row { display:flex; gap:8px; align-items:center; }
+    input, button, select { padding:8px 10px; border-radius:6px; border:1px solid #333;
+                            background:#1c1c1c; color:#eee; font-size:14px; }
+    #results { display:flex; flex-direction:column; gap:4px; width:min(720px,96vw); }
+    .item { padding:6px 10px; border-radius:6px; background:#1a1a1a; cursor:pointer; }
+    .item:hover { background:#262626; }
+    #status { font-size:13px; opacity:.7; }
+    #eps { max-height:180px; overflow-y:auto; width:min(720px,96vw);
+           display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:4px; }
+    .ep { padding:6px; text-align:center; background:#1a1a1a; border-radius:6px;
+          cursor:pointer; font-size:13px; }
+    .ep:hover { background:#2a2a2a; }
+  </style>
+</head>
+<body>
+
+  <video id="v" controls playsinline width="960"></video>
+  <div id="status">search an anime to begin</div>
+
+  <div class="row">
+    <input id="q" placeholder="search anime..." size="30">
+    <button onclick="doSearch()">search</button>
+  </div>
+
+  <div id="results"></div>
+  <div id="eps"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <script>
+    const API = "http://localhost:3000";
+    let hls = null, currentAnimeId = null;
+
+    async function doSearch() {
+      const q = document.getElementById("q").value.trim();
+      if (!q) return;
+      const status = document.getElementById("status");
+      status.textContent = "searching...";
+      const r = await fetch(`${API}/api/anime/search?q=${encodeURIComponent(q)}`);
+      const j = await r.json();
+      const box = document.getElementById("results");
+      box.innerHTML = "";
+      document.getElementById("eps").innerHTML = "";
+      status.textContent = `${j.results.length} results`;
+      for (const hit of j.results) {
+        const m = hit.href.match(/-(\d+)(?:\?|$)/);
+        if (!m) continue;
+        const id = m[1];
+        const d = document.createElement("div");
+        d.className = "item";
+        d.textContent = hit.title;
+        d.onclick = () => loadEpisodes(id, hit.title);
+        box.appendChild(d);
+      }
+    }
+
+    async function loadEpisodes(animeId, title) {
+      currentAnimeId = animeId;
+      const status = document.getElementById("status");
+      status.textContent = `loading episodes for ${title}...`;
+      const r = await fetch(`${API}/api/anime/${animeId}/episodes`);
+      const j = await r.json();
+      const box = document.getElementById("eps");
+      box.innerHTML = "";
+      status.textContent = `${title} — ${j.episodes.length} episodes`;
+      for (const ep of j.episodes) {
+        const d = document.createElement("div");
+        d.className = "ep";
+        d.textContent = ep.num;
+        d.onclick = () => playEpisode(animeId, ep.num);
+        box.appendChild(d);
+      }
+    }
+
+    async function playEpisode(animeId, ep) {
+      const status = document.getElementById("status");
+      const v = document.getElementById("v");
+      if (hls) { hls.destroy(); hls = null; }
+      status.textContent = `resolving ep ${ep}...`;
+      const r = await fetch(`${API}/api/anime/${animeId}/stream?ep=${ep}`);
+      const j = await r.json();
+      if (!j.manifest) { status.textContent = "no manifest: " + (j.error || "?"); return; }
+      const url = API + j.manifest;
+      status.textContent = `ep ${j.episode} | server ${j.server}`;
+      if (Hls.isSupported()) {
+        hls = new Hls();
+        hls.loadSource(url);
+        hls.attachMedia(v);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(()=>{}));
+        hls.on(Hls.Events.ERROR, (_, d) => {
+          if (d.fatal) status.textContent = "hls error: " + d.type + "/" + d.details;
+        });
+      } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
+        v.src = url; v.play().catch(()=>{});
+      }
+    }
+
+    document.getElementById("q").addEventListener("keydown", e => {
+      if (e.key === "Enter") doSearch();
+    });
+  </script>
+</body>
+</html>
