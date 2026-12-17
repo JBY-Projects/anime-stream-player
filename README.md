@@ -88,7 +88,7 @@ python -m http.server 8080
 Then open:
 
 ```text
-http://localhost:8080/player.html
+    http://localhost:8080/player.html
 ```
 
 Use the search box, choose an anime, select an episode, and press play. The
@@ -284,5 +284,9 @@ This system is designed as a local development tool:
 
 ## License
 
-No license has been declared in this repository. Add a license file before
+Copyright (c) 2026. All rights reserved.
+
+This project is proprietary software. Use, copying, modification,
+distribution, and derivative works require prior written permission from the
+copyright holder. See [LICENSE.txt](LICENSE.txt). Add a license file before
 redistributing or publishing the project.

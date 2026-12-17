@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 hianime relay — Flask.
-fixed: playlist fetch reads full body, no stream=True on m3u8.
+supports sub/dub, server selection, clean quality labels, subtitle proxy.
 run: python app.py
 """
 import base64, re, time, json
@@ -27,7 +27,6 @@ def fresh_session():
     })
     return s
 
-# ---------- cache ----------
 _cache = {}
 def cget(k):
     v = _cache.get(k)
@@ -43,8 +42,6 @@ def unb64(s):
     return base64.b64decode(s + pad).decode("utf-8", errors="ignore")
 
 EDGE_HOSTS_CACHE = []
-
-# ---------- robust GET ----------
 
 def robust_get(url, referer=None, timeout=12, retries=3, stream=False):
     backoffs = [0.5, 1.5, 3.0]
@@ -63,8 +60,6 @@ def robust_get(url, referer=None, timeout=12, retries=3, stream=False):
             time.sleep(backoffs[min(attempt, len(backoffs) - 1)])
     raise RuntimeError(f"robust_get failed for {url[:80]}: {last_err}")
 
-# ---------- deobfuscate ----------
-
 def xor_key(s, key=OBF_KEY):
     out = []
     klen = len(key)
@@ -78,8 +73,6 @@ def deobfuscate(blob):
     escaped = "".join(c if ord(c) < 0x80 else f"%{ord(c):02X}" for c in xored)
     text = unquote(escaped, encoding="utf-8")
     return json.loads(text)
-
-# ---------- scrape chain ----------
 
 def search(q):
     r = robust_get(f"{BASE}/search?keyword={quote(q)}")
@@ -96,13 +89,6 @@ def search(q):
             if t:
                 out.append({"title": t, "href": a.get("href")})
     return out
-
-def ani_detail(href):
-    url = href if href.startswith("http") else BASE + href
-    r = robust_get(url)
-    soup = BeautifulSoup(r.text, "html.parser")
-    div = soup.select_one("#ani_detail")
-    return {"anime_id": div.get("data-anime-id"), "ep_id": div.get("data-id")}
 
 def episodes(anime_id):
     key = "eps:" + anime_id
@@ -139,9 +125,11 @@ def servers(ep_id):
                 embed = base64.b64decode(h + "=" * (-len(h) % 4)).decode("utf-8")
             except Exception:
                 pass
-        out.append({"name": el.get("data-server-name"),
-                    "type": el.get("data-type"),
-                    "embed": embed})
+        out.append({
+            "name": el.get("data-server-name"),
+            "type": el.get("data-type"),
+            "embed": embed,
+        })
     cset(key, out)
     return out
 
@@ -165,8 +153,6 @@ def resolve_stream(embed_url):
     }
     cset(key, payload, ttl=600)
     return payload
-
-# ---------- edge fallback ----------
 
 def fetch_abs(url, referer):
     if url.startswith("http"):
@@ -193,15 +179,13 @@ def fetch_seg_with_fallback(url, ref, stream=False):
     parsed = urlparse(url)
     path = parsed.path + (("?" + parsed.query) if parsed.query else "")
     for host in EDGE_HOSTS_CACHE:
-        alt = host.rstrip("/") + path
+        alt = host.rstrip("/") + "/" + path.lstrip("/")
         try:
             r = robust_get(alt, referer=ref, timeout=20, retries=2, stream=stream)
             return r, alt
         except Exception:
             continue
     return None, None
-
-# ---------- m3u8 rewrite ----------
 
 def rewrite_manifest(txt, base_url, ref, path_prefix="/api/proxy/seg"):
     base_dir = base_url.rsplit("/", 1)[0] + "/"
@@ -218,7 +202,33 @@ def rewrite_manifest(txt, base_url, ref, path_prefix="/api/proxy/seg"):
             out_lines.append(rewrite(t))
     return "\n".join(out_lines)
 
-# ---------- API ----------
+def clean_qualities(master_text):
+    lines = master_text.splitlines()
+    out = []
+    for line in lines:
+        if not line.startswith("#EXT-X-STREAM-INF"):
+            continue
+        m_res = re.search(r'RESOLUTION=(\d+)x(\d+)', line)
+        m_bw  = re.search(r'BANDWIDTH=(\d+)', line)
+        if m_res:
+            h = int(m_res.group(2))
+            if h >= 2160: label = "2160p"
+            elif h >= 1440: label = "1440p"
+            elif h >= 1080: label = "1080p"
+            elif h >= 720:  label = "720p"
+            elif h >= 480:  label = "480p"
+            elif h >= 360:  label = "360p"
+            else:           label = f"{h}p"
+        elif m_bw:
+            bw = int(m_bw.group(1))
+            if bw >= 6_000_000:   label = "1080p"
+            elif bw >= 2_500_000: label = "720p"
+            elif bw >= 1_000_000: label = "480p"
+            else:                 label = f"{bw//1000}k"
+        else:
+            label = "auto"
+        out.append(label)
+    return out
 
 @app.get("/api/anime/search")
 def api_search():
@@ -231,37 +241,79 @@ def api_episodes(anime_id):
 @app.get("/api/anime/<anime_id>/stream")
 def api_stream(anime_id):
     ep_num = request.args.get("ep", "1")
+    want_type = request.args.get("type")
+    want_server = request.args.get("server")
+
     eps = episodes(anime_id)
     ep = next((e for e in eps if e["num"] == str(ep_num)), None)
     if not ep:
         return jsonify({"error": "ep not found"}), 404
 
     svs = servers(ep.get("id") or ep["num"])
-    sub = [s for s in svs if s["type"] == "sub"] or svs
-    if not sub:
-        return jsonify({"error": "no server"}), 404
+    if not svs:
+        return jsonify({"error": "no servers"}), 404
 
-    chosen = sub[0]
+    if want_type in ("sub", "dub"):
+        filtered = [s for s in svs if s["type"] == want_type]
+        if filtered:
+            svs = filtered
+
+    if want_server:
+        chosen = next((s for s in svs if s["name"] == want_server), None)
+    else:
+        chosen = None
+    if not chosen:
+        chosen = svs[0]
+
     try:
         res = resolve_stream(chosen["embed"])
     except Exception as e:
-        return jsonify({"error": f"resolve failed: {e}", "embed": chosen["embed"]}), 504
+        return jsonify({"error": f"resolve failed: {e}",
+                        "embed": chosen["embed"],
+                        "servers": svs}), 504
 
     if not res or not res["m3u8"]:
-        return jsonify({"error": "no m3u8", "embed": chosen["embed"]}), 502
+        return jsonify({"error": "no m3u8", "embed": chosen["embed"], "servers": svs}), 502
 
     global EDGE_HOSTS_CACHE
     EDGE_HOSTS_CACHE = res["edges"] or []
 
+    qualities = []
+    try:
+        mr, _ = fetch_abs(res["m3u8"], chosen["embed"])
+        if mr:
+            qualities = clean_qualities(mr.text)
+    except Exception:
+        pass
+
+    subs_out = []
+    for s in (res.get("subtitles") or []):
+        surl = s.get("url") or s.get("src") or s.get("file")
+        if not surl:
+            continue
+        if not surl.startswith("http"):
+            surl = urljoin(chosen["embed"], surl)
+        subs_out.append({
+            "label": s.get("label") or s.get("language") or s.get("lang") or "Sub",
+            "lang":  s.get("lang") or s.get("language") or "en",
+            "proxy": f"/api/proxy/sub?u={quote(b64(surl))}&ref={quote(b64(chosen['embed']))}",
+        })
+
     manifest_proxy = f"/api/proxy/manifest?u={quote(b64(res['m3u8']))}&ref={quote(b64(chosen['embed']))}"
     return jsonify({
         "episode": ep_num,
+        "type": chosen["type"],
         "server": chosen["name"],
         "embed": chosen["embed"],
         "m3u8_raw": res["m3u8"],
         "edges": res["edges"],
         "manifest": manifest_proxy,
-        "subtitles": res["subtitles"],
+        "qualities": qualities,
+        "subtitles": subs_out,
+        "servers": [
+            {"name": s["name"], "type": s["type"]}
+            for s in svs
+        ],
     })
 
 @app.get("/api/proxy/manifest")
@@ -273,9 +325,8 @@ def proxy_manifest():
     r, final_url = fetch_abs(url, ref)
     if not r:
         return jsonify({"error": "manifest fetch failed", "url": url}), 502
-    txt = r.text
-    rewritten = rewrite_manifest(txt, final_url, ref, path_prefix="/api/proxy/seg")
-    return Response(rewritten, mimetype="application/vnd.apple.mpegurl")
+    txt = rewrite_manifest(r.text, final_url, ref, path_prefix="/api/proxy/seg")
+    return Response(txt, mimetype="application/vnd.apple.mpegurl")
 
 @app.get("/api/proxy/seg")
 def proxy_seg():
@@ -284,19 +335,15 @@ def proxy_seg():
     if not url:
         return jsonify({"error": "missing u"}), 400
 
-    # detect playlist by URL suffix BEFORE fetching
     is_m3u8 = url.split("?")[0].lower().endswith(".m3u8")
 
     if is_m3u8:
-        # full body fetch — no streaming
         r, final_url = fetch_seg_with_fallback(url, ref, stream=False)
         if not r:
             return jsonify({"error": "playlist fetch failed", "url": url}), 502
-        txt = r.text
-        rewritten = rewrite_manifest(txt, final_url, ref, path_prefix="/api/proxy/seg")
+        rewritten = rewrite_manifest(r.text, final_url, ref, path_prefix="/api/proxy/seg")
         return Response(rewritten, mimetype="application/vnd.apple.mpegurl")
 
-    # else: segment, stream it
     r, final_url = fetch_seg_with_fallback(url, ref, stream=True)
     if not r:
         return jsonify({"error": "segment fetch failed", "url": url}), 502
@@ -308,11 +355,19 @@ def proxy_seg():
                 yield chunk
     return Response(stream_with_context(gen()), mimetype=ctype_out)
 
-# ---------- debug endpoint ----------
+@app.get("/api/proxy/sub")
+def proxy_sub():
+    url = unb64(request.args.get("u", ""))
+    ref = unb64(request.args.get("ref", "")) or (BASE + "/")
+    if not url:
+        return jsonify({"error": "missing u"}), 400
+    r, final_url = fetch_abs(url, ref)
+    if not r:
+        return jsonify({"error": "subtitle fetch failed"}), 502
+    return Response(r.text, mimetype="text/vtt")
 
 @app.get("/api/debug/variant")
 def debug_variant():
-    """Fetch the variant m3u8 and return raw text so you can inspect it."""
     url = unb64(request.args.get("u", ""))
     ref = unb64(request.args.get("ref", "")) or (BASE + "/")
     if not url:
