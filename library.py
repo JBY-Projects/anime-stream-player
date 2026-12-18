@@ -35,6 +35,9 @@ def install_library(app):
             CREATE TABLE IF NOT EXISTS saved (
                 anime TEXT NOT NULL, tag TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY(anime, tag)
             );
+            CREATE TABLE IF NOT EXISTS posters (
+                anime TEXT PRIMARY KEY, url TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS dismissed_episodes (
                 anime TEXT NOT NULL, episode TEXT NOT NULL, PRIMARY KEY(anime, episode)
             );
@@ -110,10 +113,11 @@ def install_library(app):
     def library():
         with closing(database()) as db:
             tags = [row["name"] for row in db.execute("SELECT name FROM tags ORDER BY name")]
-            saved = [dict(row) for row in db.execute("SELECT * FROM saved ORDER BY title, tag")]
+            saved = [dict(row) for row in db.execute("SELECT saved.*, posters.url AS poster FROM saved LEFT JOIN posters USING (anime) ORDER BY title, tag")]
             history = [dict(row) for row in db.execute("""
-                SELECT history.*, dismissed_episodes.anime IS NOT NULL AS dismissed
+                SELECT history.*, posters.url AS poster, dismissed_episodes.anime IS NOT NULL AS dismissed
                 FROM history LEFT JOIN dismissed_episodes USING (anime, episode)
+                LEFT JOIN posters USING (anime)
                 ORDER BY updated DESC
             """)]
         return jsonify(csrf=token(), tags=[*BUILT_IN_TAGS, *tags], saved=saved, history=history)
@@ -134,6 +138,13 @@ def install_library(app):
             anime = text(data, "anime", 20)
             if not re.fullmatch(r"[0-9]+", anime):
                 abort(400)
+            if action in {"poster", "save", "progress"} and data.get("poster"):
+                poster = text(data, "poster", 4096)
+                if not re.fullmatch(r"/api/proxy/img\?u=[A-Za-z0-9_%+=/-]+", poster):
+                    abort(400)
+                db.execute("INSERT OR REPLACE INTO posters VALUES (?, ?)", (anime, poster))
+            if action == "poster":
+                return "", 204
             if action in {"save", "unsave"}:
                 tag = text(data, "tag", 40)
                 if tag not in BUILT_IN_TAGS and not db.execute("SELECT 1 FROM tags WHERE name = ?", (tag,)).fetchone():

@@ -2,6 +2,42 @@ let libraryState;
 let activeView = "browse";
 let navigation = 0;
 const titleCards = new Map();
+const posterLookups = new Set();
+
+function libraryPoster(item) {
+  return item.poster || titleCards.get(item.anime)?.poster || "";
+}
+
+async function recoverPosters() {
+  for (const item of [...libraryState.saved, ...libraryState.history]) {
+    if (item.poster || posterLookups.has(item.anime)) continue;
+    posterLookups.add(item.anime);
+    try {
+      let poster = libraryPoster(item);
+      if (!poster) {
+        const result = await readApi("/api/anime/search?" + new URLSearchParams({ q: item.title }));
+        poster = result.results.find(title => extractAnimeId(title.href) === item.anime)?.poster;
+      }
+      if (!poster) continue;
+      await libraryWrite("poster", { anime: item.anime, poster });
+      for (const row of [...libraryState.saved, ...libraryState.history]) {
+        if (row.anime === item.anime) row.poster = poster;
+      }
+      renderLibrary();
+    } catch {
+      // Keep the fallback artwork when the catalog is temporarily unavailable.
+    }
+  }
+}
+
+function setCardPoster(image, poster, placeholder) {
+  image.addEventListener("error", () => {
+    placeholder.classList.add("resume-placeholder");
+    image.src = "/icon.svg";
+  }, { once: true });
+  if (!poster) placeholder.classList.add("resume-placeholder");
+  image.src = fullUrl(poster || "/icon.svg");
+}
 
 function openTitle(item, episode) {
   const details = { ...titleCards.get(item.anime), ...item };
@@ -125,6 +161,7 @@ async function refreshLibrary() {
   tags.replaceChildren(...libraryState.tags.map(tag => new Option(tag)));
   if (libraryState.tags.includes(selected)) tags.value = selected;
   renderLibrary();
+  void recoverPosters();
 }
 
 async function libraryWrite(action, payload, keepalive = false) {
@@ -163,14 +200,17 @@ function entryRow(item, removeAction) {
   const row = document.createElement("div");
   row.className = "library-row";
   const poster = document.createElement("img");
-  poster.src = fullUrl(titleCards.get(item.anime)?.poster || "/icon.svg");
+  const artwork = document.createElement("div");
+  artwork.className = "resume-artwork";
+  setCardPoster(poster, libraryPoster(item), artwork);
+  artwork.append(poster);
   poster.alt = "";
   poster.loading = "lazy";
   const title = document.createElement("strong");
   title.textContent = item.title;
   const subtitle = document.createElement("span");
   subtitle.textContent = item.episode ? `Episode ${item.episode}${item.completed ? " · Watched" : ""}` : item.tag;
-  row.append(poster, title, subtitle);
+  row.append(artwork, title, subtitle);
   row.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
     () => openTitle(item, item.episode)));
   if (removeAction) {
@@ -195,10 +235,8 @@ function resumeCard(item) {
   const artwork = document.createElement("div");
   artwork.className = "resume-artwork";
   const image = document.createElement("img");
-  const poster = titleCards.get(item.anime)?.poster;
-  image.src = fullUrl(poster || "/icon.svg");
+  setCardPoster(image, libraryPoster(item), artwork);
   image.alt = "";
-  if (!poster) artwork.classList.add("resume-placeholder");
   artwork.append(image);
 
   const body = document.createElement("div");
@@ -276,7 +314,7 @@ document.querySelectorAll("[data-view]").forEach(button => {
 document.getElementById("save-form").addEventListener("submit", event => {
   event.preventDefault();
   handleLibraryAction("save", {
-    anime: String(currentAnimeId), title: currentTitle, tag: document.getElementById("save-tag").value,
+    anime: String(currentAnimeId), title: currentTitle, poster: libraryPoster(history.state?.item || {}), tag: document.getElementById("save-tag").value,
   }, "Saved to My List.");
 });
 
@@ -310,7 +348,7 @@ document.getElementById("logout").addEventListener("click", async () => {
 });
 
 window.resumeProgress = (anime, episode) => {
-  playback = { anime: String(anime), episode, title: currentTitle };
+  playback = { anime: String(anime), episode, title: currentTitle, poster: libraryPoster(history.state?.item || { anime: String(anime) }) };
   lastSave = Date.now();
   const entry = libraryState?.history.find(item => item.anime === playback.anime && item.episode === episode);
   if (entry && !entry.completed && entry.position < media.duration) media.currentTime = entry.position;
@@ -327,6 +365,7 @@ function savePlaybackProgress(completed = false) {
     position: media.currentTime,
     completed: Boolean(completed || media.ended || nearEnd || previousEntry?.completed),
     dismissed: previousEntry?.dismissed,
+    poster: playback.poster || previousEntry?.poster,
   };
   const previous = libraryState.history.filter(item => item.anime !== entry.anime || item.episode !== entry.episode);
   libraryState.history = [entry, ...previous];

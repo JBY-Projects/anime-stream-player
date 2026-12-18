@@ -252,3 +252,6 @@ button:hover { border-color: var(--accent); }
 .resume-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
 .resume-actions button:first-child { background: var(--accent); color: #211431; font-weight: 650; }
 .resume-actions button:last-child { background: transparent; color: var(--muted); }
+
+.library-row .resume-artwork img { height: 100%; border-radius: 0; }
+.library-row .resume-placeholder img { width: 2rem; height: 2rem; aspect-ratio: 1; }
