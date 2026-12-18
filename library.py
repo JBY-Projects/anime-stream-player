@@ -84,6 +84,7 @@ def install_library(app):
             if admin and check_password_hash(admin["password"], request.form.get("password", "")):
                 session.clear()
                 session["admin"] = True
+                token()
                 return redirect("/")
             error = "Incorrect password."
         return render_template("login.html", csrf=token(), configured=bool(admin), error=error)
@@ -160,6 +161,8 @@ def install_library(app):
                 abort(400)
             if action == "remove":
                 db.execute("DELETE FROM history WHERE anime=? AND episode=?", (anime, episode))
+                db.execute("DELETE FROM dismissed_episodes WHERE anime=? AND episode=?", (anime, episode))
+            elif action == "restore":
                 db.execute("DELETE FROM dismissed_episodes WHERE anime=? AND episode=?", (anime, episode))
             elif action == "dismiss":
                 db.execute("INSERT OR IGNORE INTO dismissed_episodes VALUES (?, ?)", (anime, episode))

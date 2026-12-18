@@ -213,6 +213,11 @@ function entryRow(item, removeAction) {
   row.append(artwork, title, subtitle);
   row.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
     () => openTitle(item, item.episode)));
+  if (removeAction === "remove" && item.dismissed && !item.completed) {
+    row.append(libraryButton("Restore to Continue Watching", () => {
+      handleLibraryAction("restore", item, "Restored to Continue Watching.");
+    }));
+  }
   if (removeAction) {
     row.append(libraryButton("Remove", async () => {
       try {
