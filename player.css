@@ -1,0 +1,77 @@
+:root {
+  color-scheme: dark;
+  font: 1rem/1.5 system-ui, sans-serif;
+  background: #10151b;
+  color: #eff5fa;
+  --surface: #19222c;
+  --border: #344455;
+  --accent: #9df0d0;
+  --muted: #b4c2d0;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.brand, main { max-width: 100rem; margin-inline: auto; padding-inline: clamp(.75rem, 3vw, 3rem); }
+.brand { display: flex; align-items: center; gap: .75rem; padding-block: 1.25rem; }
+h1 { margin: 0; font-size: clamp(1.15rem, 3vw, 1.6rem); }
+h2 { margin: 0 0 .65rem; font-size: 1.15rem; }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 25rem);
+  grid-template-areas: "screen sidebar" "catalog sidebar";
+  gap: 1.25rem;
+  align-items: start;
+  padding-bottom: 2rem;
+}
+.screen { grid-area: screen; }
+.sidebar { grid-area: sidebar; display: grid; gap: 1rem; min-width: 0; }
+.catalog { grid-area: catalog; }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; padding: clamp(.75rem, 2vw, 1.125rem); min-width: 0; }
+video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #070a0e; border-radius: .65rem; }
+#status { margin-block: .65rem; color: var(--muted); overflow-wrap: anywhere; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .65rem; }
+.controls > div { min-width: 0; }
+label { display: block; margin-bottom: .25rem; color: var(--muted); font-size: .875rem; }
+input, button, select {
+  min-height: 44px; font: inherit; color: inherit;
+  border: 1px solid var(--border); border-radius: .55rem;
+  background: #111a22; padding: .5rem .7rem;
+}
+select { width: 100%; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.row input { flex: 1 1 12rem; min-width: 0; }
+#results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); gap: .75rem; }
+.grid-card, .rail-card { min-width: 0; text-align: left; padding: .3rem; }
+.grid-card img, .rail-card img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .35rem; background: var(--border); }
+.gtitle, .rtitle { padding-top: .35rem; font-size: .8rem; overflow-wrap: anywhere; }
+.grid-card.active, .rail-card.active { border-color: var(--accent); }
+.rail { display: flex; gap: .55rem; overflow-x: auto; padding: .2rem .2rem .5rem; }
+.rail-card { position: relative; flex: 0 0 6.25rem; }
+.num { position: absolute; top: .5rem; left: .5rem; background: #10151b; color: var(--accent); border-radius: .25rem; padding-inline: .3rem; font-size: .75rem; }
+.hero { position: relative; isolation: isolate; overflow: hidden; border-radius: .6rem; min-height: 9rem; align-items: end; margin-bottom: .8rem; cursor: pointer; }
+.hero .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .45; z-index: -1; }
+.hero-info { background: linear-gradient(transparent, #10151b); padding: 1.5rem 5.5rem .65rem .65rem; width: 100%; }
+.hero-title { font-weight: 700; }
+.hero-syn { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.hero-poster { position: absolute; right: .65rem; bottom: .65rem; width: 4rem; border-radius: .35rem; }
+#eps { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); gap: .4rem; max-height: 17rem; overflow-y: auto; padding: .2rem; }
+.ep { padding-inline: .2rem; }
+.ep.active { background: var(--accent); color: #101c21; font-weight: 700; }
+
+@media (max-width: 58rem) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "screen" "sidebar" "catalog"; }
+  .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (max-width: 37rem) {
+  main { gap: .85rem; }
+  .sidebar { display: contents; }
+  main { grid-template-areas: "screen" "episodes" "catalog" "trending"; }
+  .episodes { grid-area: episodes; }
+  .trending { grid-area: trending; }
+}
+.gtitle, .rtitle { display: block; }
+.hero { width: 100%; padding: 0; }
+.hero-title, .hero-syn { display: block; }

@@ -3,209 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>anime player</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      background: #0d0d10; color: #eee; font-family: system-ui, sans-serif;
-      margin: 0; padding: 14px; display: flex; gap: 14px;
-      height: 100vh; overflow: hidden;
-    }
-
-    /* LEFT: player, controls, search, latest/results */
-    .left {
-      flex: 1 1 64%; display: flex; flex-direction: column; gap: 10px;
-      min-width: 0; height: 100%; overflow: hidden;
-    }
-    /* RIGHT: banner, trending, episodes */
-    .right {
-      flex: 1 1 36%; display: flex; flex-direction: column; gap: 8px;
-      min-width: 300px; max-width: 460px; height: 100%; overflow-y: auto;
-      padding-right: 4px;
-    }
-
-    video {
-      background: #000; border-radius: 8px; width: 100%;
-      max-height: 42vh; outline: none; flex-shrink: 0;
-    }
-    #status {
-      font-size: 12px; opacity: .85; padding: 6px 10px;
-      background: #18181c; border-radius: 6px; word-break: break-word;
-      flex-shrink: 0;
-    }
-    .row { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
-    .controls {
-      display: flex; gap: 8px; flex-wrap: wrap; padding: 9px;
-      background: #141418; border: 1px solid #222; border-radius: 8px;
-      flex-shrink: 0;
-    }
-    .controls label {
-      font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
-      opacity: .55; display: block; margin-bottom: 3px;
-    }
-    .controls select {
-      padding: 6px 9px; border-radius: 6px; border: 1px solid #2a2a30;
-      background: #1b1b20; color: #eee; font-size: 12px; min-width: 92px;
-    }
-    input, button {
-      padding: 8px 10px; border-radius: 6px; border: 1px solid #2a2a30;
-      background: #1b1b20; color: #eee; font-size: 13px;
-    }
-    input { flex: 1; min-width: 0; }
-    button { cursor: pointer; }
-    button:hover { background: #2a2a32; }
-    .panel-title {
-      font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
-      opacity: .55; margin: 4px 0 2px;
-    }
-
-    /* Poster grid on left under search */
-    #results {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-      gap: 10px; overflow-y: auto; padding: 6px;
-      background: #141418; border-radius: 8px; flex: 1 1 auto;
-      align-content: start; min-height: 0;
-    }
-    .grid-card { cursor: pointer; }
-    .grid-card img {
-      width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px;
-      background: #1c1c22; display: block;
-    }
-    .grid-card .gtitle {
-      font-size: 11px; line-height: 1.25; margin-top: 4px;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; opacity: .88;
-    }
-    .grid-card.active img { outline: 2px solid #3b82f6; }
-
-    /* Hero banner on right */
-    .hero {
-      position: relative; border-radius: 10px; overflow: hidden;
-      min-height: 140px; max-height: 190px; background: #16161b;
-      display: flex; align-items: flex-end; cursor: pointer;
-      border: 1px solid #222; flex-shrink: 0;
-    }
-    .hero img.bg {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; opacity: .55; filter: blur(2px) brightness(.65);
-    }
-    .hero .hero-info {
-      position: relative; z-index: 2; padding: 12px;
-      background: linear-gradient(transparent, rgba(0,0,0,.85));
-      width: 100%;
-    }
-    .hero .hero-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
-    .hero .hero-syn {
-      font-size: 11px; opacity: .8; line-height: 1.3;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .hero .hero-poster {
-      position: absolute; right: 12px; bottom: 12px; width: 68px;
-      border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.7); z-index: 3;
-    }
-
-    /* Trending rail on right */
-    .rail {
-      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px;
-      scrollbar-width: thin; flex-shrink: 0;
-    }
-    .rail-card {
-      width: 88px; flex-shrink: 0; cursor: pointer; position: relative;
-    }
-    .rail-card .num {
-      position: absolute; top: 4px; left: 5px; font-size: 10px;
-      font-weight: 800; color: #fff; background: rgba(0,0,0,.7);
-      padding: 1px 4px; border-radius: 4px;
-    }
-    .rail-card img {
-      width: 88px; height: 124px; object-fit: cover; border-radius: 6px;
-      background: #1c1c22; display: block;
-    }
-    .rail-card .rtitle {
-      font-size: 10px; line-height: 1.25; margin-top: 4px;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-      overflow: hidden; opacity: .88;
-    }
-    .rail-card:hover img { outline: 2px solid #3b82f6; }
-
-    /* Episodes grid on right */
-    #eps {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
-      gap: 4px; overflow-y: auto; background: #141418; border-radius: 8px;
-      padding: 6px; max-height: 170px; align-content: start;
-      flex-shrink: 0;
-    }
-    .ep {
-      padding: 7px 4px; text-align: center; background: #1d1d24;
-      border-radius: 6px; cursor: pointer; font-size: 12px;
-    }
-    .ep:hover { background: #292933; }
-    .ep.active { background: #2563eb; font-weight: 600; }
-  </style>
+  <title>Anime Stream Player</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="player.css">
 </head>
 <body>
 
-  <!-- LEFT: player + controls + search + latest/results -->
-  <div class="left">
+  <header class="brand">
+    <img src="icon.svg" width="38" height="38" alt="">
+    <h1>Anime Stream Player</h1>
+  </header>
+  <main>
+  <section class="screen panel" aria-label="Video player">
     <video id="v" controls playsinline crossorigin="anonymous"></video>
-    <div id="status">loading home...</div>
+    <div id="status" role="status">loading home...</div>
 
     <div class="controls">
       <div>
-        <label>Type</label>
+        <label for="selType">Type</label>
         <select id="selType" onchange="reloadStream()">
           <option value="sub">SUB</option>
           <option value="dub">DUB</option>
         </select>
       </div>
       <div>
-        <label>Server</label>
+        <label for="selServer">Server</label>
         <select id="selServer" onchange="reloadStream()">
           <option value="">auto</option>
         </select>
       </div>
       <div>
-        <label>Quality</label>
+        <label for="selQuality">Quality</label>
         <select id="selQuality" onchange="switchQuality()">
           <option value="auto">auto</option>
         </select>
       </div>
       <div>
-        <label>Subtitles</label>
+        <label for="selSub">Subtitles</label>
         <select id="selSub" onchange="switchSubtitle()">
           <option value="off">off</option>
         </select>
       </div>
     </div>
 
+  </section>
+  <aside class="sidebar" aria-label="Episodes and trending anime">
+    <section class="episodes panel">
+      <h2>Episodes</h2>
+      <div id="eps"></div>
+    </section>
+    <section class="trending panel">
+      <h2>Trending</h2>
+      <button type="button" class="hero" id="hero" style="display:none">
+        <img class="bg" id="heroBg" src="" alt="">
+        <img class="hero-poster" id="heroPoster" src="" alt="">
+        <span class="hero-info">
+          <span class="hero-title" id="heroTitle"></span>
+          <span class="hero-syn" id="heroSyn"></span>
+        </span>
+      </button>
+      <div class="rail" id="rail"></div>
+    </section>
+  </aside>
+  <section class="catalog panel">
+    <h2>Browse anime</h2>
     <div class="row">
-      <input id="q" placeholder="search anime..." value="">
-      <button onclick="doSearch()">search</button>
-      <button onclick="loadHome()">home</button>
+      <input id="q" type="search" aria-label="Search anime" placeholder="Search anime" value="">
+      <button onclick="doSearch()">Search</button>
+      <button onclick="loadHome()">Home</button>
     </div>
 
-    <div class="panel-title">latest / results</div>
     <div id="results"></div>
-  </div>
-
-  <!-- RIGHT: banner + trending + episodes -->
-  <div class="right">
-    <div class="hero" id="hero" style="display:none">
-      <img class="bg" id="heroBg" src="" alt="">
-      <img class="hero-poster" id="heroPoster" src="" alt="">
-      <div class="hero-info">
-        <div class="hero-title" id="heroTitle"></div>
-        <div class="hero-syn" id="heroSyn"></div>
-      </div>
-    </div>
-
-    <div class="panel-title">trending</div>
-    <div class="rail" id="rail"></div>
-
-    <div class="panel-title">episodes</div>
-    <div id="eps"></div>
-  </div>
+  </section>
+  </main>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
@@ -233,7 +103,8 @@
     }
 
     function makeCard(item, cls, index) {
-      const d = document.createElement("div");
+      const d = document.createElement("button");
+      d.type = "button";
       d.className = cls;
       const img = document.createElement("img");
       img.src = fullUrl(item.poster);
@@ -241,12 +112,12 @@
       img.loading = "lazy";
       d.appendChild(img);
       if (cls === "rail-card" && typeof index === "number") {
-        const num = document.createElement("div");
+        const num = document.createElement("span");
         num.className = "num";
         num.textContent = String(index + 1).padStart(2, "0");
         d.appendChild(num);
       }
-      const t = document.createElement("div");
+      const t = document.createElement("span");
       t.className = cls === "rail-card" ? "rtitle" : "gtitle";
       t.textContent = item.title;
       d.appendChild(t);
@@ -329,7 +200,8 @@
         }
         setStatus(`${title} — ${j.episodes.length} episodes`);
         for (const ep of j.episodes) {
-          const d = document.createElement("div");
+          const d = document.createElement("button");
+          d.type = "button";
           d.className = "ep";
           d.textContent = ep.num;
           d.onclick = () => {
