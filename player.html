@@ -32,9 +32,10 @@
     <select id="tag-filter"></select>
     <div id="collection-items"></div>
   </section>
-  <div class="toast" id="toast" hidden>
+  <div class="toast" id="toast" data-tone="success" hidden>
+    <span class="toast-icon" id="toast-icon" aria-hidden="true">✓</span>
     <span id="library-status" role="status"></span>
-    <button type="button" id="dismiss-toast" aria-label="Dismiss notification">×</button>
+    <button type="button" id="dismiss-toast" aria-label="Dismiss notification"><span aria-hidden="true">×</span></button>
   </div>
   <main id="browse" data-screen="browse">
     <section class="discovery">

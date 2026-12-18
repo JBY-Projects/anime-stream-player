@@ -196,22 +196,62 @@ button:hover { border-color: var(--accent); }
 #logout { justify-self: end; background: transparent; color: var(--muted); }
 .collection { width: auto; max-width: 94rem; margin-inline: clamp(.75rem, 3vw, 3rem); }
 .toast {
+  --toast-accent: #a6e7cc;
+  --toast-icon-bg: #233d39;
   position: fixed;
   z-index: 10;
-  inset-inline-end: clamp(.75rem, 3vw, 2rem);
+  inset-inline-end: max(clamp(.75rem, 3vw, 2rem), env(safe-area-inset-right));
   bottom: max(1rem, env(safe-area-inset-bottom));
-  max-width: min(25rem, calc(100vw - 1.5rem));
-  display: flex;
+  inline-size: max-content;
+  max-inline-size: min(25rem, calc(100vw - 1.5rem));
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr) 2.75rem;
   align-items: center;
-  gap: .75rem;
-  padding: .3rem .35rem .3rem .9rem;
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: .7rem;
-  box-shadow: 0 .75rem 2.5rem #09061180;
+  gap: .7rem;
+  padding: .28rem .3rem .28rem .75rem;
+  color: #f5effa;
+  background: #211b30;
+  border: 1px solid #494056;
+  border-radius: .8rem;
+  box-shadow: 0 .5rem 1.5rem #09061180;
   overflow-wrap: anywhere;
+  font-size: .875rem;
+  animation: toast-enter 160ms ease-out;
 }
-.toast button { flex: none; min-width: 44px; font-size: 1.25rem; }
+.toast[data-tone="error"] { --toast-accent: #ffb2c0; --toast-icon-bg: #482b3a; }
+.toast[data-tone="notice"] { --toast-accent: #e1caff; --toast-icon-bg: #3b2b51; }
+.toast-icon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: var(--toast-accent);
+  background: var(--toast-icon-bg);
+  font-weight: 750;
+}
+.toast button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.toast button:hover { color: #fff; background: #ffffff12; }
+@keyframes toast-enter {
+  from { opacity: 0; transform: translateY(.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+@media (max-width: 30rem) {
+  .toast { inset-inline: .75rem; inline-size: auto; }
+}
 @media (max-width: 45rem) {
   .brand { grid-template-columns: minmax(0, 1fr) auto; }
   .brand nav { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }

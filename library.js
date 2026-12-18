@@ -103,7 +103,7 @@ function restoreRoute() {
     return navigate(state, false);
   }
   history.replaceState({ view: "browse" }, "", "#browse");
-  libraryStatus("That page is unavailable. Choose a title from Browse.");
+  libraryStatus("That page is unavailable. Choose a title from Browse.", "notice");
   return navigate({ view: "browse" }, false);
 }
 
@@ -144,8 +144,10 @@ const dismissToast = () => {
 };
 document.getElementById("dismiss-toast").addEventListener("click", dismissToast);
 
-function libraryStatus(message) {
+function libraryStatus(message, tone = "success") {
   clearTimeout(toastTimer);
+  toast.dataset.tone = tone;
+  document.getElementById("toast-icon").textContent = tone === "success" ? "✓" : "!";
   toast.hidden = false;
   document.getElementById("library-status").textContent = message;
   toastTimer = setTimeout(dismissToast, 4500);
@@ -227,7 +229,7 @@ function entryRow(item, removeAction) {
         await libraryWrite(removeAction, item);
         await refreshLibrary();
       } catch (error) {
-        libraryStatus(error.message);
+        libraryStatus(error.message, "error");
       }
     }));
   }
@@ -262,7 +264,7 @@ function resumeCard(item) {
         await refreshLibrary();
         libraryStatus("Hidden from Continue Watching.");
       } catch (error) {
-        libraryStatus(error.message);
+        libraryStatus(error.message, "error");
       }
     })
   );
@@ -305,14 +307,14 @@ async function handleLibraryAction(action, payload, message) {
     await refreshLibrary();
     libraryStatus(message);
   } catch (error) {
-    libraryStatus(error.message);
+    libraryStatus(error.message, "error");
   }
 }
 
 document.querySelectorAll("[data-view]").forEach(button => {
   button.addEventListener("click", () => {
     navigate({ view: button.dataset.view });
-    refreshLibrary().catch(error => libraryStatus(error.message));
+    refreshLibrary().catch(error => libraryStatus(error.message, "error"));
   });
 });
 
@@ -328,12 +330,12 @@ document.getElementById("tag-form").addEventListener("submit", event => {
   const input = document.getElementById("new-tag");
   const tag = input.value.trim();
   if (!tag) {
-    libraryStatus("Enter a tag name.");
+    libraryStatus("Enter a tag name.", "notice");
     input.focus();
     return;
   }
   if (libraryState?.tags.some(name => name.toLowerCase() === tag.toLowerCase())) {
-    libraryStatus("That tag already exists.");
+    libraryStatus("That tag already exists.", "notice");
     return;
   }
   handleLibraryAction("tag", { tag }, "Tag available in My List.");
@@ -348,7 +350,7 @@ document.getElementById("logout").addEventListener("click", async () => {
     if (!response.ok) throw new Error("Sign out failed. Try again.");
     location.assign("/login");
   } catch (error) {
-    libraryStatus(error.message);
+    libraryStatus(error.message, "error");
   }
 });
 
@@ -374,7 +376,7 @@ function savePlaybackProgress(completed = false) {
   };
   const previous = libraryState.history.filter(item => item.anime !== entry.anime || item.episode !== entry.episode);
   libraryState.history = [entry, ...previous];
-  return libraryWrite("progress", entry, true).catch(error => libraryStatus(error.message));
+  return libraryWrite("progress", entry, true).catch(error => libraryStatus(error.message, "error"));
 }
 
 window.flushProgress = () => {
@@ -389,7 +391,7 @@ media.addEventListener("timeupdate", () => {
 media.addEventListener("pause", () => savePlaybackProgress());
 media.addEventListener("ended", () => savePlaybackProgress(true));
 window.addEventListener("pagehide", () => savePlaybackProgress());
-refreshLibrary().catch(error => libraryStatus(error.message));
+refreshLibrary().catch(error => libraryStatus(error.message, "error"));
 
 document.getElementById("tag-filter").addEventListener("change", renderLibrary);
 restoreRoute();
