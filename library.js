@@ -198,9 +198,14 @@ function libraryButton(label, action) {
   return button;
 }
 
+function watchedTime(position) {
+  const seconds = Math.floor(position);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
 function entryRow(item, removeAction) {
   const row = document.createElement("div");
-  row.className = "library-row";
+  row.className = item.episode ? "library-row history-row" : "library-row";
   const poster = document.createElement("img");
   const artwork = document.createElement("div");
   artwork.className = "resume-artwork";
@@ -211,17 +216,24 @@ function entryRow(item, removeAction) {
   const title = document.createElement("strong");
   title.textContent = item.title;
   const subtitle = document.createElement("span");
-  subtitle.textContent = item.episode ? `Episode ${item.episode}${item.completed ? " · Watched" : ""}` : item.tag;
-  row.append(artwork, title, subtitle);
-  row.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
+  subtitle.textContent = item.episode
+    ? `Episode ${item.episode} · ${item.completed ? "Watched" : watchedTime(item.position) + " watched"}`
+    : item.tag;
+  const details = document.createElement("div");
+  details.className = "entry-details";
+  details.append(title, subtitle);
+  const actions = document.createElement("div");
+  actions.className = "entry-actions";
+  row.append(artwork, details, actions);
+  actions.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
     () => openTitle(item, item.episode)));
   if (removeAction === "remove" && item.dismissed && !item.completed) {
-    row.append(libraryButton("Restore to Continue Watching", () => {
+    actions.append(libraryButton("Restore to Continue Watching", () => {
       handleLibraryAction("restore", item, "Restored to Continue Watching.");
     }));
   }
   if (removeAction) {
-    row.append(libraryButton("Remove", async () => {
+    actions.append(libraryButton("Remove", async () => {
       try {
         if (removeAction === "remove" && playback?.anime === item.anime && playback.episode === item.episode) {
           playback = null;
@@ -250,8 +262,7 @@ function resumeCard(item) {
   body.className = "resume-details";
   const title = document.createElement("strong");
   title.textContent = item.title;
-  const time = Math.floor(item.position);
-  const timestamp = Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0");
+  const timestamp = watchedTime(item.position);
   const caption = document.createElement("span");
   caption.textContent = `Episode ${item.episode} · ${timestamp} watched`;
   const actions = document.createElement("div");
@@ -296,6 +307,7 @@ function renderLibrary() {
   const items = history ? libraryState.history : libraryState.saved.filter(item => !filter.value || item.tag === filter.value);
   document.getElementById("collection-title").textContent = history ? "Watch History" : "My List";
   document.getElementById("tag-form").hidden = history;
+  document.getElementById("collection").classList.toggle("history-collection", history);
   const target = document.getElementById("collection-items");
   target.replaceChildren(...items.map(item => entryRow(item, history ? "remove" : "unsave")));
   if (!items.length) target.textContent = history ? "Your watched episodes will appear here." : "Save shows from their episode panel.";
