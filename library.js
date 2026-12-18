@@ -55,13 +55,64 @@ async function navigate(state, record = true) {
   if (version === navigation) document.getElementById(episode ? "watch-title" : "title-name").focus();
 }
 
-window.addEventListener("popstate", event => navigate(event.state || { view: "browse" }, false));
+function restoreRoute() {
+  const view = location.hash.slice(1) || "browse";
+  const state = history.state;
+  if (["browse", "saved", "history"].includes(view)) {
+    return navigate({ view }, false);
+  }
+  const validSeries = typeof state?.item?.title === "string" && /^[0-9]{1,20}$/.test(state?.item?.anime);
+  const validEpisode = /^[0-9]{1,12}(?:\.[0-9]{1,6})?$/.test(state?.episode);
+  if (state?.view === view && validSeries && (view === "series" || (view === "watch" && validEpisode))) {
+    return navigate(state, false);
+  }
+  history.replaceState({ view: "browse" }, "", "#browse");
+  libraryStatus("That page is unavailable. Choose a title from Browse.");
+  return navigate({ view: "browse" }, false);
+}
+
+window.addEventListener("popstate", restoreRoute);
+
+document.querySelector(".brand-home").addEventListener("click", event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate({ view: "browse" });
+  loadHome();
+});
+
+async function readApi(url) {
+  let response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new Error("Could not reach the server. Check your connection and try again.");
+  }
+  if (response.status === 401) {
+    location.assign("/login");
+    throw new Error("Please sign in again.");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || "The request failed. Try again.");
+  return data;
+}
 let playback;
 let lastSave = 0;
 const media = document.getElementById("v");
 
+let toastTimer;
+const toast = document.getElementById("toast");
+const dismissToast = () => {
+  clearTimeout(toastTimer);
+  toast.hidden = true;
+  document.getElementById("library-status").textContent = "";
+};
+document.getElementById("dismiss-toast").addEventListener("click", dismissToast);
+
 function libraryStatus(message) {
+  clearTimeout(toastTimer);
+  toast.hidden = false;
   document.getElementById("library-status").textContent = message;
+  toastTimer = setTimeout(dismissToast, 4500);
 }
 
 async function refreshLibrary() {
@@ -186,7 +237,17 @@ document.getElementById("save-form").addEventListener("submit", event => {
 document.getElementById("tag-form").addEventListener("submit", event => {
   event.preventDefault();
   const input = document.getElementById("new-tag");
-  handleLibraryAction("tag", { tag: input.value }, "Tag available in My List.");
+  const tag = input.value.trim();
+  if (!tag) {
+    libraryStatus("Enter a tag name.");
+    input.focus();
+    return;
+  }
+  if (libraryState?.tags.some(name => name.toLowerCase() === tag.toLowerCase())) {
+    libraryStatus("That tag already exists.");
+    return;
+  }
+  handleLibraryAction("tag", { tag }, "Tag available in My List.");
 });
 
 document.getElementById("logout").addEventListener("click", async () => {
@@ -233,5 +294,5 @@ window.addEventListener("pagehide", () => savePlaybackProgress());
 refreshLibrary().catch(error => libraryStatus(error.message));
 
 document.getElementById("tag-filter").addEventListener("change", renderLibrary);
-navigate(history.state || { view: "browse" }, false);
+restoreRoute();
 loadHome();

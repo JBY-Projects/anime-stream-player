@@ -169,7 +169,7 @@ def _parse_browse_cards(html):
 
 def browse_search(q, genre=""):
     """Use /browse?keyword= for search — reliable card markup."""
-    url = f"{BASE}/genre/{genre}" if genre else f"{BASE}/browse?keyword={quote(q)}"
+    url = f"{BASE}/genres/{genre}" if genre else f"{BASE}/browse?keyword={quote(q)}"
     r = robust_get(url)
     return _parse_browse_cards(r.text)
 
@@ -386,22 +386,34 @@ def api_home():
 
 @app.get("/api/anime/search")
 def api_search():
-    query = request.args.get("q", "").strip()[:150]
+    query = request.args.get("q", "").strip()
+    if len(query) > 150:
+        return jsonify(error="Search must be 150 characters or fewer."), 400
     genre = request.args.get("genre", "")
     if genre not in {"", "action", "adventure", "comedy", "drama", "fantasy", "romance", "sci-fi"}:
         return jsonify(error="Unknown genre."), 400
-    results = browse_search(query, genre)
+    try:
+        results = browse_search(query, genre)
+    except RuntimeError:
+        return jsonify(error="The catalog is temporarily unavailable. Try again."), 502
     if genre and query:
         results = [item for item in results if query.casefold() in item["title"].casefold()]
     return jsonify(results=results)
 
 @app.get("/api/anime/<anime_id>/episodes")
 def api_episodes(anime_id):
-    return jsonify({"episodes": episodes(anime_id)})
+    if not re.fullmatch(r"[0-9]{1,20}", anime_id):
+        return jsonify(error="Invalid series ID."), 400
+    try:
+        return jsonify(episodes=episodes(anime_id))
+    except RuntimeError:
+        return jsonify(error="Episodes are temporarily unavailable. Try again."), 502
 
 @app.get("/api/anime/<anime_id>/stream")
 def api_stream(anime_id):
     ep_num = request.args.get("ep", "1")
+    if not re.fullmatch(r"[0-9]{1,20}", anime_id) or not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,6})?", ep_num):
+        return jsonify(error="Invalid series or episode."), 400
     want_type = request.args.get("type")
     want_server = request.args.get("server")
 
