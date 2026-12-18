@@ -1,5 +1,61 @@
 let libraryState;
 let activeView = "browse";
+let navigation = 0;
+const titleCards = new Map();
+
+function openTitle(item, episode) {
+  const details = { ...titleCards.get(item.anime), ...item };
+  return navigate({ view: episode ? "watch" : "series", item: details, episode });
+}
+
+function stopPlayback() {
+  window.flushProgress();
+  ++streamRequest;
+  if (hls) { hls.destroy(); hls = null; }
+  media.onloadedmetadata = null;
+  media.removeAttribute("src");
+  media.load();
+  currentEp = null;
+}
+
+async function navigate(state, record = true) {
+  const version = ++navigation;
+  if (record) history.pushState(state, "", "#" + state.view);
+  const { item, episode, view } = state;
+  showView(view);
+  if (!item) {
+    stopPlayback();
+    if (record) window.scrollTo(0, 0);
+    return;
+  }
+  document.getElementById("title-name").textContent = item.title;
+  document.getElementById("title-synopsis").textContent = item.synopsis || "";
+  const poster = document.getElementById("title-poster");
+  poster.hidden = !item.poster;
+  if (item.poster) poster.src = fullUrl(item.poster);
+  if (episode) document.getElementById("watch-title").textContent = item.title + " · Episode " + episode;
+  if (currentAnimeId !== item.anime || !document.querySelector("#eps button")) {
+    await loadEpisodes(item.anime, item.title);
+  }
+  if (version !== navigation) return;
+  if (episode) {
+    const buttons = [...document.querySelectorAll("#eps button")];
+    const index = buttons.findIndex(button => button.dataset.episode === episode);
+    for (const button of buttons) button.classList.toggle("active", button.dataset.episode === episode);
+    const next = document.getElementById("next-episode");
+    const nextButton = index >= 0 ? buttons[index + 1] : null;
+    next.hidden = !nextButton;
+    next.onclick = () => nextButton?.click();
+    if (currentEp !== episode) await playEpisode(item.anime, episode);
+  } else {
+    stopPlayback();
+    document.querySelectorAll("#eps .active").forEach(button => button.classList.remove("active"));
+    document.getElementById("next-episode").hidden = true;
+  }
+  if (version === navigation) document.getElementById(episode ? "watch-title" : "title-name").focus();
+}
+
+window.addEventListener("popstate", event => navigate(event.state || { view: "browse" }, false));
 let playback;
 let lastSave = 0;
 const media = document.getElementById("v");
@@ -33,8 +89,11 @@ async function libraryWrite(action, payload, keepalive = false) {
 
 function showView(view) {
   activeView = view;
-  document.getElementById("browse").hidden = view !== "browse";
-  document.getElementById("collection").hidden = view === "browse";
+  const collection = view === "saved" || view === "history";
+  const browse = document.getElementById("browse");
+  browse.hidden = collection;
+  browse.dataset.screen = view;
+  document.getElementById("collection").hidden = !collection;
   for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === view);
   }
@@ -52,17 +111,17 @@ function libraryButton(label, action) {
 function entryRow(item, removeAction) {
   const row = document.createElement("div");
   row.className = "library-row";
-  const label = item.episode
-    ? `${item.title} · Episode ${item.episode}${item.completed ? " · Watched" : ""}`
-    : `${item.title} · ${item.tag}`;
-  row.append(libraryButton(label, async () => {
-    showView("browse");
-    await loadEpisodes(item.anime, item.title);
-    if (item.episode) {
-      [...document.querySelectorAll("#eps button")].find(button => button.dataset.episode === item.episode)?.click();
-    }
-    document.getElementById("series-title").scrollIntoView({ block: "nearest" });
-  }));
+  const poster = document.createElement("img");
+  poster.src = fullUrl(titleCards.get(item.anime)?.poster || "/icon.svg");
+  poster.alt = "";
+  poster.loading = "lazy";
+  const title = document.createElement("strong");
+  title.textContent = item.title;
+  const subtitle = document.createElement("span");
+  subtitle.textContent = item.episode ? `Episode ${item.episode}${item.completed ? " · Watched" : ""}` : item.tag;
+  row.append(poster, title, subtitle);
+  row.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
+    () => openTitle(item, item.episode)));
   if (removeAction) {
     row.append(libraryButton("Remove", async () => {
       try {
@@ -84,9 +143,15 @@ function renderLibrary() {
   const ongoing = libraryState.history.filter(item => !item.completed).slice(0, 5);
   document.getElementById("continue").hidden = !ongoing.length;
   document.getElementById("continue-items").replaceChildren(...ongoing.map(item => entryRow(item)));
-  if (activeView === "browse") return;
+  if (activeView !== "saved" && activeView !== "history") return;
   const history = activeView === "history";
-  const items = history ? libraryState.history : libraryState.saved;
+  const filter = document.getElementById("tag-filter");
+  const selected = filter.value;
+  filter.replaceChildren(new Option("All tags", ""), ...libraryState.tags.map(tag => new Option(tag)));
+  if (libraryState.tags.includes(selected)) filter.value = selected;
+  filter.hidden = history;
+  document.getElementById("tag-filter-label").hidden = history;
+  const items = history ? libraryState.history : libraryState.saved.filter(item => !filter.value || item.tag === filter.value);
   document.getElementById("collection-title").textContent = history ? "Watch History" : "My List";
   document.getElementById("tag-form").hidden = history;
   const target = document.getElementById("collection-items");
@@ -106,7 +171,7 @@ async function handleLibraryAction(action, payload, message) {
 
 document.querySelectorAll("[data-view]").forEach(button => {
   button.addEventListener("click", () => {
-    showView(button.dataset.view);
+    navigate({ view: button.dataset.view });
     refreshLibrary().catch(error => libraryStatus(error.message));
   });
 });
@@ -166,3 +231,7 @@ media.addEventListener("pause", () => savePlaybackProgress());
 media.addEventListener("ended", () => savePlaybackProgress(true));
 window.addEventListener("pagehide", () => savePlaybackProgress());
 refreshLibrary().catch(error => libraryStatus(error.message));
+
+document.getElementById("tag-filter").addEventListener("change", renderLibrary);
+navigate(history.state || { view: "browse" }, false);
+loadHome();

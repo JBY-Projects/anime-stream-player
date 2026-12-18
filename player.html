@@ -26,13 +26,62 @@
       <input id="new-tag" maxlength="40" required>
       <button>Add tag</button>
     </form>
+    <label id="tag-filter-label" for="tag-filter">Filter by tag</label>
+    <select id="tag-filter"></select>
     <div id="collection-items"></div>
   </section>
   <p class="library-status" id="library-status" role="status"></p>
-  <main id="browse">
+  <main id="browse" data-screen="browse">
+    <section class="discovery">
+      <h2>Browse anime</h2>
+    <div class="row">
+      <label for="genre">Genre
+        <select id="genre">
+          <option value="">All genres</option>
+          <option value="action">Action</option>
+          <option value="adventure">Adventure</option>
+          <option value="comedy">Comedy</option>
+          <option value="drama">Drama</option>
+          <option value="fantasy">Fantasy</option>
+          <option value="romance">Romance</option>
+          <option value="sci-fi">Sci-fi</option>
+        </select>
+      </label>
+      <input id="q" type="search" aria-label="Search anime" placeholder="Search anime" value="">
+      <button onclick="doSearch()">Search</button>
+      <button onclick="loadHome()">Home</button>
+    </div>
+
+      <button type="button" class="hero" id="hero" style="display:none">
+        <img class="bg" id="heroBg" src="" alt="">
+        <img class="hero-poster" id="heroPoster" src="" alt="">
+        <span class="hero-info">
+          <span class="hero-title" id="heroTitle"></span>
+          <span class="hero-syn" id="heroSyn"></span>
+        </span>
+      </button>
+    <section id="continue" hidden>
+      <h3>Continue Watching</h3>
+      <div id="continue-items"></div>
+    </section>
+      <section class="trending" id="trending">
+        <h2>Trending</h2>
+        <div class="rail" id="rail"></div>
+      </section>
+      <section class="catalog">
+        <h2 id="results-heading">Recently Added</h2>
+        <p id="catalog-status" role="status"></p>
+        <div id="results"></div>
+      </section>
+    </section>
+    <section class="title-detail panel" id="title-detail">
+      <img id="title-poster" alt="" hidden>
+      <div><h2 id="title-name" tabindex="-1"></h2><p id="title-synopsis"></p></div>
+    </section>
   <section class="screen panel" aria-label="Video player">
+    <h2 id="watch-title" tabindex="-1">Watch</h2>
     <video id="v" controls playsinline crossorigin="anonymous"></video>
-    <div id="status" role="status">loading home...</div>
+    <div id="status" role="status"></div>
 
     <div class="controls">
       <div>
@@ -63,9 +112,9 @@
     </div>
 
   </section>
-  <aside class="sidebar" aria-label="Episodes and trending anime">
     <section class="episodes panel">
       <h2 id="series-title">Episodes</h2>
+      <p id="episode-status" role="status"></p>
       <form id="save-form" hidden>
         <label for="save-tag">Save to My List</label>
         <select id="save-tag"></select>
@@ -74,45 +123,6 @@
       <div id="eps"></div>
       <button id="next-episode" type="button" hidden>Next episode</button>
     </section>
-    <section class="trending panel">
-      <h2>Trending</h2>
-      <button type="button" class="hero" id="hero" style="display:none">
-        <img class="bg" id="heroBg" src="" alt="">
-        <img class="hero-poster" id="heroPoster" src="" alt="">
-        <span class="hero-info">
-          <span class="hero-title" id="heroTitle"></span>
-          <span class="hero-syn" id="heroSyn"></span>
-        </span>
-      </button>
-      <div class="rail" id="rail"></div>
-    </section>
-  </aside>
-  <section class="catalog panel">
-    <h2>Browse anime</h2>
-    <section id="continue" hidden>
-      <h3>Continue Watching</h3>
-      <div id="continue-items"></div>
-    </section>
-    <div class="row">
-      <label for="genre">Genre
-        <select id="genre">
-          <option value="">All genres</option>
-          <option value="action">Action</option>
-          <option value="adventure">Adventure</option>
-          <option value="comedy">Comedy</option>
-          <option value="drama">Drama</option>
-          <option value="fantasy">Fantasy</option>
-          <option value="romance">Romance</option>
-          <option value="sci-fi">Sci-fi</option>
-        </select>
-      </label>
-      <input id="q" type="search" aria-label="Search anime" placeholder="Search anime" value="">
-      <button onclick="doSearch()">Search</button>
-      <button onclick="loadHome()">Home</button>
-    </div>
-
-    <div id="results"></div>
-  </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
@@ -163,10 +173,11 @@
       t.textContent = item.title;
       d.appendChild(t);
       const id = extractAnimeId(item.href);
+      if (id) titleCards.set(id, { ...titleCards.get(id), ...item });
       d.onclick = () => {
         document.querySelectorAll(".grid-card, .rail-card").forEach(x => x.classList.remove("active"));
         d.classList.add("active");
-        if (id) loadEpisodes(id, item.title);
+        if (id) openTitle({ ...item, anime: id });
       };
       return d;
     }
@@ -181,14 +192,17 @@
       document.getElementById("heroTitle").textContent = b.title || "";
       document.getElementById("heroSyn").textContent = b.synopsis || "";
       const id = extractAnimeId(b.href);
-      hero.onclick = () => { if (id) loadEpisodes(id, b.title); };
+      if (id) titleCards.set(id, { ...titleCards.get(id), ...b });
+      hero.onclick = () => { if (id) openTitle({ ...b, anime: id }); };
     }
 
     async function loadHome() {
       const requestId = ++catalogRequest;
       document.getElementById("q").value = "";
       document.getElementById("genre").value = "";
-      setStatus("Loading home…");
+      document.getElementById("trending").hidden = false;
+      document.getElementById("results-heading").textContent = "Recently Added";
+      catalogStatus("Loading catalog…");
       document.getElementById("rail").innerHTML = "";
       document.getElementById("results").innerHTML = "";
       try {
@@ -204,9 +218,10 @@
         (j.latest || []).forEach(item => {
           results.appendChild(makeCard(item, "grid-card"));
         });
-        setStatus(`home loaded — trending ${(j.top||[]).length}, latest ${(j.latest||[]).length}`);
+        renderLibrary();
+        catalogStatus(results.children.length ? "" : "No titles available.");
       } catch (e) {
-        setStatus("home failed: " + e.message);
+        if (requestId === catalogRequest) catalogStatus("Could not load the catalog. Use Home to retry.");
       }
     }
 
@@ -215,7 +230,10 @@
       const genre = document.getElementById("genre").value;
       if (!q && !genre) return loadHome();
       const requestId = ++catalogRequest;
-      setStatus("searching...");
+      document.getElementById("trending").hidden = true;
+      document.getElementById("hero").style.display = "none";
+      document.getElementById("results-heading").textContent = "Search Results";
+      catalogStatus("Searching…");
       document.getElementById("results").innerHTML = "";
       try {
         const r = await fetch(`${API}/api/anime/search?${new URLSearchParams({ q, genre })}`);
@@ -227,9 +245,10 @@
           if (!extractAnimeId(hit.href)) continue;
           box.appendChild(makeCard(hit, "grid-card"));
         }
-        setStatus(`${(j.results || []).length} results`);
+        renderLibrary();
+        catalogStatus(box.children.length ? "" : "No matching titles.");
       } catch (e) {
-        setStatus("search failed: " + e.message);
+        if (requestId === catalogRequest) catalogStatus("Search failed. Try again.");
       }
     }
 
@@ -247,7 +266,7 @@
       document.getElementById("save-form").hidden = false;
       document.getElementById("next-episode").hidden = true;
       const requestId = streamRequest;
-      setStatus(`loading episodes for ${title}...`);
+      episodeStatus("Loading episodes…");
       const box = document.getElementById("eps");
       box.innerHTML = "";
       try {
@@ -255,10 +274,10 @@
         const j = await r.json();
         if (requestId !== streamRequest) return;
         if (!j.episodes || !j.episodes.length) {
-          setStatus(`no episodes found for ${title}`);
+          episodeStatus("No episodes available.");
           return;
         }
-        setStatus(`${title} — ${j.episodes.length} episodes`);
+        episodeStatus("");
         for (const ep of j.episodes) {
           const d = document.createElement("button");
           d.type = "button";
@@ -271,12 +290,12 @@
             const next = document.getElementById("next-episode");
             next.hidden = !d.nextElementSibling;
             next.onclick = () => d.nextElementSibling?.click();
-            playEpisode(animeId, ep.num);
+            openTitle({ ...history.state?.item, anime: animeId, title }, String(ep.num));
           };
           box.appendChild(d);
         }
       } catch (e) {
-        setStatus("episode fetch failed: " + e.message);
+        if (requestId === streamRequest) episodeStatus("Could not load episodes.");
       }
     }
 
@@ -452,7 +471,8 @@
       clearTimeout(searchTimer);
       doSearch();
     });
-    loadHome();
+    const catalogStatus = message => document.getElementById("catalog-status").textContent = message;
+    const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
   <script src="/library.js"></script>
 </body>

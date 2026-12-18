@@ -28,4 +28,5 @@ post_*.html
 .DS_Store
 Thumbs.db
 .vscode/
-.idea//instance/
+.idea/
+/instance/

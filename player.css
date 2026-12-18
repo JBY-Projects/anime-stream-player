@@ -89,3 +89,41 @@ button:hover { border-color: var(--accent); }
 .signin form { display: grid; gap: .65rem; margin-top: 1rem; }
 .row { align-items: end; }
 .row label { margin: 0; }
+
+/* Catalog, series, and watch screens */
+:root { background: #120f1d; --surface: #1b1729; --border: #393249; --accent: #d5b8ff; --muted: #beb5d0; }
+.brand { border-bottom: 1px solid var(--border); margin-bottom: clamp(1rem, 3vw, 2rem); }
+.brand nav button { background: transparent; }
+.brand nav [aria-pressed="true"] { background: var(--surface); }
+#browse[data-screen="browse"] { display: block; }
+#browse[data-screen="browse"] > :not(.discovery),
+#browse[data-screen="series"] > :is(.discovery, .screen),
+#browse[data-screen="watch"] > :is(.discovery, .title-detail) { display: none; }
+#browse[data-screen="series"] { grid-template-areas: "detail sidebar"; }
+#browse[data-screen="watch"] { grid-template-areas: "screen sidebar"; }
+.title-detail { grid-area: detail; display: flex; gap: clamp(1rem, 4vw, 2.5rem); align-items: flex-start; }
+.title-detail img { width: min(30%, 13rem); aspect-ratio: 2 / 3; object-fit: cover; border-radius: .6rem; }
+.title-detail h2, .screen h2 { font-size: clamp(1.3rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.episodes { grid-area: sidebar; }
+.discovery > section { margin-block: 1.6rem; }
+.discovery .hero { min-height: clamp(13rem, 30vw, 23rem); border-radius: 1rem; text-align: left; margin: 0; }
+.discovery .hero .bg { opacity: .55; }
+.discovery .hero-info { padding: clamp(1rem, 4vw, 3rem); padding-right: clamp(6rem, 25%, 16rem); }
+.discovery .hero-title { font-size: clamp(1.35rem, 4vw, 3rem); line-height: 1.12; }
+.discovery .hero-syn { max-width: 55ch; margin-top: .5rem; font-size: clamp(.8rem, 2vw, 1rem); }
+.discovery .hero-poster { width: clamp(4rem, 14%, 10rem); right: clamp(.75rem, 3vw, 2rem); }
+#results { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
+#collection-items, #continue-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .75rem; margin-block: .8rem; }
+.library-row { display: flex; flex-direction: column; flex-wrap: nowrap; gap: .4rem; min-width: 0; padding: .55rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); overflow-wrap: anywhere; }
+.library-row img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: .4rem; }
+.library-row span { color: var(--muted); }
+#catalog-status:empty, #episode-status:empty { display: none; }
+#tag-filter { max-width: 18rem; }
+@media (max-width: 58rem) {
+  #browse[data-screen="series"] { grid-template-areas: "detail" "sidebar"; }
+  #browse[data-screen="watch"] { grid-template-areas: "screen" "sidebar"; }
+}
+@media (max-width: 37rem) {
+  .brand nav { margin-inline-start: 0; }
+  #results { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); }
+}
