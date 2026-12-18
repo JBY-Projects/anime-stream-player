@@ -35,6 +35,9 @@ def install_library(app):
             CREATE TABLE IF NOT EXISTS saved (
                 anime TEXT NOT NULL, tag TEXT NOT NULL, title TEXT NOT NULL, PRIMARY KEY(anime, tag)
             );
+            CREATE TABLE IF NOT EXISTS dismissed_episodes (
+                anime TEXT NOT NULL, episode TEXT NOT NULL, PRIMARY KEY(anime, episode)
+            );
             CREATE TABLE IF NOT EXISTS history (
                 anime TEXT NOT NULL, episode TEXT NOT NULL, title TEXT NOT NULL,
                 position REAL NOT NULL, completed INTEGER NOT NULL, updated REAL NOT NULL,
@@ -108,7 +111,11 @@ def install_library(app):
         with closing(database()) as db:
             tags = [row["name"] for row in db.execute("SELECT name FROM tags ORDER BY name")]
             saved = [dict(row) for row in db.execute("SELECT * FROM saved ORDER BY title, tag")]
-            history = [dict(row) for row in db.execute("SELECT * FROM history ORDER BY updated DESC")]
+            history = [dict(row) for row in db.execute("""
+                SELECT history.*, dismissed_episodes.anime IS NOT NULL AS dismissed
+                FROM history LEFT JOIN dismissed_episodes USING (anime, episode)
+                ORDER BY updated DESC
+            """)]
         return jsonify(csrf=token(), tags=[*BUILT_IN_TAGS, *tags], saved=saved, history=history)
 
     @app.post("/api/library/<action>")
@@ -142,12 +149,18 @@ def install_library(app):
                 abort(400)
             if action == "remove":
                 db.execute("DELETE FROM history WHERE anime=? AND episode=?", (anime, episode))
+                db.execute("DELETE FROM dismissed_episodes WHERE anime=? AND episode=?", (anime, episode))
+            elif action == "dismiss":
+                db.execute("INSERT OR IGNORE INTO dismissed_episodes VALUES (?, ?)", (anime, episode))
             elif action == "progress":
                 position = data.get("position")
                 if type(position) not in (int, float) or not 0 <= position <= 86400 or not math.isfinite(position):
                     abort(400)
                 db.execute(
-                    "INSERT OR REPLACE INTO history VALUES (?, ?, ?, ?, ?, ?)",
+                    """INSERT INTO history VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(anime, episode) DO UPDATE SET
+                        title=excluded.title, position=excluded.position,
+                        completed=MAX(history.completed, excluded.completed), updated=excluded.updated""",
                     (anime, episode, text(data, "title", 300), position, data.get("completed") is True, time.time()),
                 )
             else:

@@ -189,11 +189,57 @@ function entryRow(item, removeAction) {
   return row;
 }
 
+function resumeCard(item) {
+  const card = document.createElement("article");
+  card.className = "resume-card";
+  const artwork = document.createElement("div");
+  artwork.className = "resume-artwork";
+  const image = document.createElement("img");
+  const poster = titleCards.get(item.anime)?.poster;
+  image.src = fullUrl(poster || "/icon.svg");
+  image.alt = "";
+  if (!poster) artwork.classList.add("resume-placeholder");
+  artwork.append(image);
+
+  const body = document.createElement("div");
+  body.className = "resume-details";
+  const title = document.createElement("strong");
+  title.textContent = item.title;
+  const time = Math.floor(item.position);
+  const timestamp = Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0");
+  const caption = document.createElement("span");
+  caption.textContent = `Episode ${item.episode} · ${timestamp} watched`;
+  const actions = document.createElement("div");
+  actions.className = "resume-actions";
+  actions.append(
+    libraryButton("Resume", () => openTitle(item, item.episode)),
+    libraryButton("Hide", async () => {
+      try {
+        await libraryWrite("dismiss", item);
+        await refreshLibrary();
+        libraryStatus("Hidden from Continue Watching.");
+      } catch (error) {
+        libraryStatus(error.message);
+      }
+    })
+  );
+  body.append(title, caption, actions);
+  card.append(artwork, body);
+  return card;
+}
+
+function renderContinueWatching() {
+  if (!libraryState) return;
+  const filtering = document.getElementById("q").value.trim() || document.getElementById("genre").value;
+  const section = document.getElementById("continue");
+  const ongoing = filtering ? [] : libraryState.history.filter(item => !item.completed && !item.dismissed).slice(0, 5);
+  section.hidden = !ongoing.length;
+  document.getElementById("continue-items").replaceChildren(...ongoing.map(resumeCard));
+}
+
 function renderLibrary() {
   if (!libraryState) return;
-  const ongoing = libraryState.history.filter(item => !item.completed).slice(0, 5);
-  document.getElementById("continue").hidden = !ongoing.length;
-  document.getElementById("continue-items").replaceChildren(...ongoing.map(item => entryRow(item)));
+  renderContinueWatching();
   if (activeView !== "saved" && activeView !== "history") return;
   const history = activeView === "history";
   const filter = document.getElementById("tag-filter");
@@ -273,7 +319,15 @@ window.resumeProgress = (anime, episode) => {
 function savePlaybackProgress(completed = false) {
   if (!playback || !libraryState || !Number.isFinite(media.currentTime) || media.currentTime < 1) return;
   lastSave = Date.now();
-  const entry = { ...playback, position: media.currentTime, completed: completed || media.ended };
+  const previousEntry = libraryState.history.find(item => item.anime === playback.anime && item.episode === playback.episode);
+  const nearEnd = Number.isFinite(media.duration) && media.duration > 0 &&
+    media.currentTime >= media.duration * 0.95 && media.duration - media.currentTime <= 90;
+  const entry = {
+    ...playback,
+    position: media.currentTime,
+    completed: Boolean(completed || media.ended || nearEnd || previousEntry?.completed),
+    dismissed: previousEntry?.dismissed,
+  };
   const previous = libraryState.history.filter(item => item.anime !== entry.anime || item.episode !== entry.episode);
   libraryState.history = [entry, ...previous];
   return libraryWrite("progress", entry, true).catch(error => libraryStatus(error.message));

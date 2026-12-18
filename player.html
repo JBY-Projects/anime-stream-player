@@ -205,6 +205,7 @@
       const requestId = ++catalogRequest;
       document.getElementById("q").value = "";
       document.getElementById("genre").value = "";
+      renderContinueWatching();
       document.getElementById("trending").hidden = false;
       document.getElementById("results-heading").textContent = "Recently Added";
       catalogStatus("Loading catalog…");
@@ -232,6 +233,7 @@
     async function doSearch() {
       const q = document.getElementById("q").value.trim();
       const genre = document.getElementById("genre").value;
+      renderContinueWatching();
       if (!q && !genre) return loadHome();
       const requestId = ++catalogRequest;
       document.getElementById("trending").hidden = true;
@@ -465,6 +467,7 @@
     let searchTimer;
     document.getElementById("q").addEventListener("input", () => {
       clearTimeout(searchTimer);
+      renderContinueWatching();
       searchTimer = setTimeout(doSearch, 300);
     });
     document.getElementById("genre").addEventListener("change", () => {
