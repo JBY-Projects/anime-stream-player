@@ -85,8 +85,6 @@ button:hover { border-color: var(--accent); }
 .library-row button:first-child { flex: 1; text-align: left; }
 #save-form, #tag-form { margin-bottom: .75rem; }
 #save-form button, #next-episode { margin-top: .5rem; }
-.signin { width: min(calc(100% - 1.5rem), 28rem); margin: 12vh auto; }
-.signin form { display: grid; gap: .65rem; margin-top: 1rem; }
 .row { align-items: end; }
 .row label { margin: 0; }
 
@@ -127,3 +125,55 @@ button:hover { border-color: var(--accent); }
   .brand nav { margin-inline-start: 0; }
   #results { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr)); }
 }
+
+/* Administrator sign-in */
+.auth-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 3rem);
+  background: radial-gradient(ellipse at 50% 10%, #312345 0%, #120f1d 60%);
+}
+.auth-card {
+  display: block;
+  width: min(100%, 27rem);
+  margin: 0;
+  padding: clamp(1.35rem, 5vw, 2.4rem);
+  border: 1px solid var(--border);
+  border-radius: 1.2rem;
+  background: var(--surface);
+  box-shadow: 0 1.5rem 5rem #09061180;
+}
+.auth-brand { display: flex; align-items: center; gap: .65rem; font-weight: 650; }
+.auth-card h1 { margin-block: 1.55rem 1.1rem; font-size: clamp(1.75rem, 7vw, 2.3rem); line-height: 1.1; }
+.password-field { position: relative; }
+.password-field input { width: 100%; min-height: 52px; padding-inline-end: 3.5rem; }
+.password-field button {
+  position: absolute;
+  inset-inline-end: 4px;
+  inset-block-start: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+.password-field button:hover { color: var(--accent); }
+.password-field .eye-slash { display: none; }
+.password-field button[aria-pressed="true"] .eye-slash { display: block; }
+.auth-submit {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 1rem;
+  color: #211431;
+  font-weight: 750;
+  border-color: transparent;
+  background: var(--accent);
+}
+.auth-submit:hover { background: #e5d3ff; }
+#auth-error { color: #ffb7c6; }
+.auth-setup { overflow-wrap: anywhere; }
