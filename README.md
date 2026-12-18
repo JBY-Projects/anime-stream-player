@@ -71,29 +71,23 @@ python -m pip install -r requirements.txt
 
 ## Run the application
 
-Start the Flask relay:
+Set the local administrator password once, then start Flask:
 
-```bash
-python app.py
+```powershell
+.\.venv\Scripts\python.exe -m flask --app app set-admin
+.\.venv\Scripts\python.exe -m flask --app app run --host 127.0.0.1 --port 8093
 ```
 
-The API listens on `http://localhost:3000` by default.
+Open [the local player](http://127.0.0.1:8093/) and sign in. Flask serves
+the player and the API together. Browse the featured, trending, and recent
+titles, or search and filter by genre. Selecting a title loads its episodes.
+Select a personal tag to save a title in My List. My List also lets the admin
+create tags. History stores episode progress and supports removing entries.
+Continue Watching resumes unfinished episodes.
 
-In a second terminal, serve the browser player:
-
-```bash
-python -m http.server 8080
-```
-
-Then open:
-
-```text
-    http://localhost:8080/player.html
-```
-
-Use the search box, choose an anime, select an episode, and press play. The
-player expects the API at `http://localhost:3000`; edit the `API` constant in
-`player.html` if you use a different host or port.
+The local database lives under `instance/` and is ignored by Git. Session
+cookies expire when the app restarts. The administrator command also resets
+the password. Restart Flask after a password reset to invalidate old sessions.
 
 ## CLI stream probe
 
@@ -117,7 +111,7 @@ python probe_stream.py "attack on titan" 5
 
 ## API
 
-The API supports CORS and is intended for local or private-network use.
+The local API requires the same signed-in session as the player.
 
 ### Search
 
@@ -248,34 +242,15 @@ python probe_stream.py "search terms" 1
 
 ### The player cannot connect
 
-Ensure both servers are running:
-
-```text
-Flask:  http://localhost:3000
-Player: http://localhost:8080/player.html
-```
-
-Do not close the terminal running `python app.py`. If the API is served on a
-different machine or port, update the `API` constant in `player.html`.
-
-### Browser HLS errors
-
-Confirm the stream endpoint is resolving first:
-
-```bash
-curl "http://localhost:3000/api/anime/<anime_id>/stream?ep=1"
-```
-
-If `manifest` is present, open that URL by prefixing it with
-`http://localhost:3000`. Browser extensions and ad blockers may also interfere
-with media playback.
+Check that Flask is running on port 8093 and that you are signed in.
+If playback fails, try another available server in the player controls.
 
 ## Security and deployment notes
 
 This system is designed as a local development tool:
 
-- It does not provide authentication or authorization.
-- It enables CORS for browser access.
+- It uses a single local administrator account with cookie sessions.
+- The player and API share one origin.
 - It forwards upstream requests through a public Flask process.
 - The proxy should not be exposed directly to the internet without access
   controls, rate limiting, HTTPS, and request-size or abuse safeguards.

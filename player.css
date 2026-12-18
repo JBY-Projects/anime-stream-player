@@ -75,3 +75,17 @@ button:hover { border-color: var(--accent); }
 .gtitle, .rtitle { display: block; }
 .hero { width: 100%; padding: 0; }
 .hero-title, .hero-syn { display: block; }
+[hidden] { display: none !important; }
+.brand { flex-wrap: wrap; }
+.brand nav { display: flex; flex-wrap: wrap; gap: .4rem; margin-inline-start: auto; }
+.brand nav [aria-pressed="true"] { border-color: var(--accent); }
+.collection, .library-status { width: min(calc(100% - 1.5rem), 94rem); margin: .65rem auto; }
+.library-status:empty { display: none; }
+.library-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .45rem; }
+.library-row button:first-child { flex: 1; text-align: left; }
+#save-form, #tag-form { margin-bottom: .75rem; }
+#save-form button, #next-episode { margin-top: .5rem; }
+.signin { width: min(calc(100% - 1.5rem), 28rem); margin: 12vh auto; }
+.signin form { display: grid; gap: .65rem; margin-top: 1rem; }
+.row { align-items: end; }
+.row label { margin: 0; }

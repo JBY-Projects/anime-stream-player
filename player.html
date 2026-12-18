@@ -12,8 +12,24 @@
   <header class="brand">
     <img src="icon.svg" width="38" height="38" alt="">
     <h1>Anime Stream Player</h1>
+    <nav aria-label="Main navigation">
+      <button type="button" data-view="browse">Browse</button>
+      <button type="button" data-view="saved">My List</button>
+      <button type="button" data-view="history">History</button>
+      <button type="button" id="logout">Sign out</button>
+    </nav>
   </header>
-  <main>
+  <section class="collection panel" id="collection" hidden>
+    <h2 id="collection-title"></h2>
+    <form id="tag-form" hidden>
+      <label for="new-tag">Create a personal tag</label>
+      <input id="new-tag" maxlength="40" required>
+      <button>Add tag</button>
+    </form>
+    <div id="collection-items"></div>
+  </section>
+  <p class="library-status" id="library-status" role="status"></p>
+  <main id="browse">
   <section class="screen panel" aria-label="Video player">
     <video id="v" controls playsinline crossorigin="anonymous"></video>
     <div id="status" role="status">loading home...</div>
@@ -49,8 +65,14 @@
   </section>
   <aside class="sidebar" aria-label="Episodes and trending anime">
     <section class="episodes panel">
-      <h2>Episodes</h2>
+      <h2 id="series-title">Episodes</h2>
+      <form id="save-form" hidden>
+        <label for="save-tag">Save to My List</label>
+        <select id="save-tag"></select>
+        <button>Save</button>
+      </form>
       <div id="eps"></div>
+      <button id="next-episode" type="button" hidden>Next episode</button>
     </section>
     <section class="trending panel">
       <h2>Trending</h2>
@@ -67,7 +89,23 @@
   </aside>
   <section class="catalog panel">
     <h2>Browse anime</h2>
+    <section id="continue" hidden>
+      <h3>Continue Watching</h3>
+      <div id="continue-items"></div>
+    </section>
     <div class="row">
+      <label for="genre">Genre
+        <select id="genre">
+          <option value="">All genres</option>
+          <option value="action">Action</option>
+          <option value="adventure">Adventure</option>
+          <option value="comedy">Comedy</option>
+          <option value="drama">Drama</option>
+          <option value="fantasy">Fantasy</option>
+          <option value="romance">Romance</option>
+          <option value="sci-fi">Sci-fi</option>
+        </select>
+      </label>
       <input id="q" type="search" aria-label="Search anime" placeholder="Search anime" value="">
       <button onclick="doSearch()">Search</button>
       <button onclick="loadHome()">Home</button>
@@ -79,7 +117,10 @@
 
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <script>
-    const API = "http://localhost:3000";
+    const API = "";
+    let currentTitle = "";
+    let streamRequest = 0;
+    let catalogRequest = 0;
     let hls = null;
     let currentAnimeId = null;
     let currentEp = null;
@@ -144,13 +185,16 @@
     }
 
     async function loadHome() {
-      setStatus("loading home...");
+      const requestId = ++catalogRequest;
+      document.getElementById("q").value = "";
+      document.getElementById("genre").value = "";
+      setStatus("Loading home…");
       document.getElementById("rail").innerHTML = "";
       document.getElementById("results").innerHTML = "";
-      document.getElementById("eps").innerHTML = "";
       try {
         const r = await fetch(`${API}/api/home`);
         const j = await r.json();
+        if (requestId !== catalogRequest) return;
         renderBanner(j.banner);
         const rail = document.getElementById("rail");
         (j.top || []).forEach((item, idx) => {
@@ -168,13 +212,16 @@
 
     async function doSearch() {
       const q = document.getElementById("q").value.trim();
-      if (!q) return;
+      const genre = document.getElementById("genre").value;
+      if (!q && !genre) return loadHome();
+      const requestId = ++catalogRequest;
       setStatus("searching...");
-      document.getElementById("eps").innerHTML = "";
       document.getElementById("results").innerHTML = "";
       try {
-        const r = await fetch(`${API}/api/anime/search?q=${encodeURIComponent(q)}`);
+        const r = await fetch(`${API}/api/anime/search?${new URLSearchParams({ q, genre })}`);
         const j = await r.json();
+        if (requestId !== catalogRequest) return;
+        if (!r.ok) throw new Error("Please try again.");
         const box = document.getElementById("results");
         for (const hit of (j.results || [])) {
           if (!extractAnimeId(hit.href)) continue;
@@ -187,13 +234,26 @@
     }
 
     async function loadEpisodes(animeId, title) {
+      window.flushProgress?.();
+      ++streamRequest;
+      if (hls) { hls.destroy(); hls = null; }
+      const video = document.getElementById("v");
+      video.removeAttribute("src");
+      video.load();
       currentAnimeId = animeId;
+      currentEp = null;
+      currentTitle = title;
+      document.getElementById("series-title").textContent = title;
+      document.getElementById("save-form").hidden = false;
+      document.getElementById("next-episode").hidden = true;
+      const requestId = streamRequest;
       setStatus(`loading episodes for ${title}...`);
       const box = document.getElementById("eps");
       box.innerHTML = "";
       try {
         const r = await fetch(`${API}/api/anime/${animeId}/episodes`);
         const j = await r.json();
+        if (requestId !== streamRequest) return;
         if (!j.episodes || !j.episodes.length) {
           setStatus(`no episodes found for ${title}`);
           return;
@@ -204,9 +264,13 @@
           d.type = "button";
           d.className = "ep";
           d.textContent = ep.num;
+          d.dataset.episode = ep.num;
           d.onclick = () => {
             document.querySelectorAll(".ep").forEach(x => x.classList.remove("active"));
             d.classList.add("active");
+            const next = document.getElementById("next-episode");
+            next.hidden = !d.nextElementSibling;
+            next.onclick = () => d.nextElementSibling?.click();
             playEpisode(animeId, ep.num);
           };
           box.appendChild(d);
@@ -217,6 +281,7 @@
     }
 
     async function playEpisode(animeId, ep) {
+      window.flushProgress?.();
       currentAnimeId = animeId;
       currentEp = ep;
       await fetchStream(animeId, ep);
@@ -224,6 +289,7 @@
 
     async function reloadStream() {
       if (!currentAnimeId || !currentEp) return;
+      window.flushProgress?.();
       await fetchStream(currentAnimeId, currentEp);
     }
 
@@ -298,6 +364,7 @@
 
     async function fetchStream(animeId, ep) {
       const v = document.getElementById("v");
+      const requestId = ++streamRequest;
       if (hls) { hls.destroy(); hls = null; }
 
       const type = document.getElementById("selType").value;
@@ -310,6 +377,7 @@
       try {
         const r = await fetch(`${API}/api/anime/${animeId}/stream?${params}`);
         const j = await r.json();
+        if (requestId !== streamRequest) return;
         if (!j.manifest) {
           setStatus("no manifest: " + JSON.stringify(j));
           return;
@@ -331,7 +399,11 @@
         setStatus(`ep ${j.episode} | ${j.type.toUpperCase()} | ${j.server} | loading...`);
         populateSubtitles(j.subtitles || []);
 
-        if (Hls.isSupported()) {
+        v.onloadedmetadata = () => {
+          if (requestId !== streamRequest) return;
+          window.resumeProgress?.(animeId, String(ep));
+        };
+        if (window.Hls?.isSupported()) {
           hls = new Hls({ enableWorker: true });
           hls.loadSource(url);
           hls.attachMedia(v);
@@ -371,7 +443,17 @@
       if (e.key === "Enter") doSearch();
     });
 
+    let searchTimer;
+    document.getElementById("q").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(doSearch, 300);
+    });
+    document.getElementById("genre").addEventListener("change", () => {
+      clearTimeout(searchTimer);
+      doSearch();
+    });
     loadHome();
   </script>
+  <script src="/library.js"></script>
 </body>
 </html>

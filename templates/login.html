@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Anime Stream Player</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/player.css">
+<div class="signin panel">
+  <img src="/icon.svg" width="42" height="42" alt="">
+  <h1>Anime Stream Player</h1>
+  {% if configured %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="password">Administrator password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password">
+      <button id="toggle" type="button" aria-controls="password" aria-pressed="false">Show password</button>
+      <button type="submit">Sign in</button>
+      {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    </form>
+  {% else %}
+    <p>Set the administrator password from the project terminal with <code>python -m flask --app app set-admin</code>.</p>
+  {% endif %}
+</div>
+<script>
+  document.querySelector("#toggle")?.addEventListener("click", event => {
+    const password = document.querySelector("#password");
+    const show = password.type === "password";
+    password.type = show ? "text" : "password";
+    event.currentTarget.setAttribute("aria-pressed", show);
+    event.currentTarget.textContent = show ? "Hide password" : "Show password";
+  });
+</script>
+</html>

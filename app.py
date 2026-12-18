@@ -7,7 +7,7 @@ run: python app.py
 import base64, re, time, json
 from urllib.parse import urljoin, quote, urlparse, unquote
 from flask import Flask, request, jsonify, Response, stream_with_context
-from flask_cors import CORS
+from library import install_library
 from curl_cffi import requests as creq
 from bs4 import BeautifulSoup
 
@@ -16,7 +16,7 @@ REST = BASE + "/api/theme/"
 OBF_KEY = "otaku-embed-v1"
 
 app = Flask(__name__)
-CORS(app)
+install_library(app)
 
 def fresh_session():
     s = creq.Session(impersonate="chrome124")
@@ -167,9 +167,10 @@ def _parse_browse_cards(html):
         })
     return out
 
-def browse_search(q):
+def browse_search(q, genre=""):
     """Use /browse?keyword= for search — reliable card markup."""
-    r = robust_get(f"{BASE}/browse?keyword={quote(q)}")
+    url = f"{BASE}/genre/{genre}" if genre else f"{BASE}/browse?keyword={quote(q)}"
+    r = robust_get(url)
     return _parse_browse_cards(r.text)
 
 def home_feed():
@@ -385,7 +386,14 @@ def api_home():
 
 @app.get("/api/anime/search")
 def api_search():
-    return jsonify({"results": browse_search(request.args.get("q", ""))})
+    query = request.args.get("q", "").strip()[:150]
+    genre = request.args.get("genre", "")
+    if genre not in {"", "action", "adventure", "comedy", "drama", "fantasy", "romance", "sci-fi"}:
+        return jsonify(error="Unknown genre."), 400
+    results = browse_search(query, genre)
+    if genre and query:
+        results = [item for item in results if query.casefold() in item["title"].casefold()]
+    return jsonify(results=results)
 
 @app.get("/api/anime/<anime_id>/episodes")
 def api_episodes(anime_id):
@@ -501,12 +509,14 @@ def proxy_seg():
     if not r:
         return jsonify({"error": "segment fetch failed", "url": url}), 502
 
-    ctype_out = r.headers.get("Content-Type") or "video/mp2t"
+    ctype_out = (r.headers.get("Content-Type") or "").split(";", 1)[0].lower()
+    if ctype_out not in {"video/mp2t", "video/mp4", "audio/mp4", "audio/aac", "audio/mpeg"}:
+        ctype_out = "application/octet-stream"
     def gen():
         for chunk in r.iter_content(chunk_size=64 * 1024):
             if chunk:
                 yield chunk
-    return Response(stream_with_context(gen()), mimetype=ctype_out)
+    return Response(stream_with_context(gen()), mimetype=ctype_out, headers={"X-Content-Type-Options": "nosniff"})
 
 @app.get("/api/proxy/sub")
 def proxy_sub():
@@ -528,12 +538,14 @@ def proxy_img():
         r = robust_get(url, referer=BASE + "/", timeout=15, retries=2, stream=True)
     except Exception:
         return jsonify({"error": "img fetch failed"}), 502
-    ctype = r.headers.get("Content-Type") or "image/jpeg"
+    ctype = (r.headers.get("Content-Type") or "").split(";", 1)[0].lower()
+    if ctype not in {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}:
+        ctype = "application/octet-stream"
     def gen():
         for chunk in r.iter_content(chunk_size=32 * 1024):
             if chunk:
                 yield chunk
-    return Response(stream_with_context(gen()), mimetype=ctype)
+    return Response(stream_with_context(gen()), mimetype=ctype, headers={"X-Content-Type-Options": "nosniff"})
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=3000, threaded=True)
+    app.run(host="127.0.0.1", port=3000, threaded=True)
