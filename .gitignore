@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Debug / recon artifacts (not part of the app)
+probe_home_ajax.py
+probe_home2.py
+inspect_home.py
+probe.py
+probe_stream.py
+decode_player.py
+scraper.py
+dump_*.html
+dump_*.json
+home_live.html
+homepage_live.html
+embed.html
+player.js
+obfuscate.js
+watch.min.js
+search_dump.html
+unionbank_login.html
+post_*.html
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

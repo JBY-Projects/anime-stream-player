@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 hianime relay — Flask.
-supports sub/dub, server selection, clean quality labels, subtitle proxy.
+home scrapes /homepage + /browse; search uses /browse?keyword=.
 run: python app.py
 """
 import base64, re, time, json
@@ -74,21 +74,170 @@ def deobfuscate(blob):
     text = unquote(escaped, encoding="utf-8")
     return json.loads(text)
 
-def search(q):
-    r = robust_get(f"{BASE}/search?keyword={quote(q)}")
-    soup = BeautifulSoup(r.text, "html.parser")
+def proxy_img_url(url):
+    if not url or not isinstance(url, str):
+        return None
+    url = url.strip()
+    if url.startswith("data:"):
+        return None
+    if url.startswith("//"):
+        url = "https:" + url
+    elif url.startswith("/"):
+        url = BASE + url
+    return f"/api/proxy/img?u={quote(b64(url))}"
+
+def _img_from(el):
+    if not el:
+        return None
+    img = el.select_one("img")
+    if not img:
+        return None
+    src = img.get("data-src") or img.get("data-original") or img.get("src")
+    if src and isinstance(src, str) and not src.startswith("data:"):
+        return src
+    return None
+
+def safe_select(soup, sel):
+    try:
+        return soup.select(sel)
+    except Exception:
+        return []
+
+def _parse_browse_cards(html):
+    """Parse /browse and /homepage anime cards."""
+    if not html or not isinstance(html, str):
+        return []
+    soup = BeautifulSoup(html, "html.parser")
     out = []
-    for card in soup.select("div.film_list-wrap .flw-item, div.flw-item"):
-        a = card.select_one("a.film-poster") or card.select_one("a[href*='watch']")
-        name = card.select_one("h3.film-name a") or card.select_one(".film-name a")
-        if a and name:
-            out.append({"title": name.get_text(strip=True), "href": a.get("href")})
-    if not out:
-        for a in soup.select("a[href*='watch']"):
-            t = a.get_text(strip=True)
-            if t:
-                out.append({"title": t, "href": a.get("href")})
+    seen = set()
+
+    # browse/homepage card containers — try broad card patterns
+    card_selectors = (
+        ".flw-item",
+        ".film_list-wrap .item",
+        ".anime-card",
+        ".block_area .item",
+        ".swiper-slide",
+        ".item",
+    )
+
+    for sel in card_selectors:
+        nodes = safe_select(soup, sel)
+        for card in nodes:
+            a = card.select_one("a[href*='/watch/']") or card.select_one("a[href*='/anime/']")
+            if not a:
+                continue
+            href = a.get("href")
+            if not href or href in seen:
+                continue
+            # title
+            title = None
+            for tsel in ("h3.film-name a", ".film-name a", ".dynamic-name", ".title", "h3", "h2", ".name"):
+                el = card.select_one(tsel)
+                if el and el.get_text(strip=True):
+                    title = el.get_text(strip=True)
+                    break
+            if not title:
+                title = a.get("title") or a.get_text(strip=True)
+            if not title or len(title) < 2:
+                continue
+            poster = _img_from(card)
+            seen.add(href)
+            out.append({
+                "title": title,
+                "href": href,
+                "poster": proxy_img_url(poster),
+            })
+        if out:
+            return out
+
+    # fallback: any anchor with /watch/ or /anime/
+    for a in safe_select(soup, "a[href*='/watch/'], a[href*='/anime/']"):
+        href = a.get("href")
+        if not href or href in seen:
+            continue
+        title = a.get("title") or a.get_text(strip=True)
+        if not title or len(title) < 2:
+            continue
+        seen.add(href)
+        out.append({
+            "title": title,
+            "href": href,
+            "poster": proxy_img_url(_img_from(a)),
+        })
     return out
+
+def browse_search(q):
+    """Use /browse?keyword= for search — reliable card markup."""
+    r = robust_get(f"{BASE}/browse?keyword={quote(q)}")
+    return _parse_browse_cards(r.text)
+
+def home_feed():
+    key = "home:feed"
+    hit = cget(key)
+    if hit:
+        return hit
+
+    # 1. trending / popular from /browse?sort=popularity
+    top = []
+    latest = []
+    banner = None
+
+    try:
+        r_pop = robust_get(f"{BASE}/browse?sort=popularity")
+        top = _parse_browse_cards(r_pop.text)[:12]
+    except Exception:
+        pass
+
+    # 2. recent / latest from /browse
+    try:
+        r_lat = robust_get(f"{BASE}/browse")
+        latest = _parse_browse_cards(r_lat.text)[:30]
+    except Exception:
+        pass
+
+    # 3. try /homepage for banner + latest grid
+    try:
+        r_home = robust_get(f"{BASE}/homepage")
+        open("dump_home.html", "w", encoding="utf-8").write(r_home.text)
+        home_cards = _parse_browse_cards(r_home.text)
+        if home_cards:
+            if not latest:
+                latest = home_cards[:30]
+            if not top:
+                top = home_cards[:12]
+
+        soup = BeautifulSoup(r_home.text, "html.parser")
+        # banner: swiper active or first big poster
+        for bsel in (".swiper-slide-active", ".hero-banner", ".banner", ".slider"):
+            b = soup.select_one(bsel)
+            if b:
+                a = b.select_one("a[href*='/watch/'], a[href*='/anime/']")
+                img = _img_from(b)
+                if a and img:
+                    t = b.select_one("h2, h3, .title")
+                    banner = {
+                        "title": t.get_text(strip=True) if t else (a.get("title") or ""),
+                        "href": a.get("href"),
+                        "poster": proxy_img_url(img),
+                        "synopsis": (b.select_one(".synopsis, .description, p") and b.select_one(".synopsis, .description, p").get_text(strip=True) or "")[:200],
+                    }
+                    break
+    except Exception:
+        pass
+
+    # fallback banner from top
+    if not banner and top:
+        banner = {
+            "title": top[0]["title"],
+            "href": top[0]["href"],
+            "poster": top[0]["poster"],
+            "synopsis": "Trending now on HiAnime",
+        }
+
+    payload = {"banner": banner, "top": top, "latest": latest}
+    cset(key, payload, ttl=300)
+    return payload
 
 def episodes(anime_id):
     key = "eps:" + anime_id
@@ -230,9 +379,13 @@ def clean_qualities(master_text):
         out.append(label)
     return out
 
+@app.get("/api/home")
+def api_home():
+    return jsonify(home_feed())
+
 @app.get("/api/anime/search")
 def api_search():
-    return jsonify({"results": search(request.args.get("q", ""))})
+    return jsonify({"results": browse_search(request.args.get("q", ""))})
 
 @app.get("/api/anime/<anime_id>/episodes")
 def api_episodes(anime_id):
@@ -366,23 +519,21 @@ def proxy_sub():
         return jsonify({"error": "subtitle fetch failed"}), 502
     return Response(r.text, mimetype="text/vtt")
 
-@app.get("/api/debug/variant")
-def debug_variant():
+@app.get("/api/proxy/img")
+def proxy_img():
     url = unb64(request.args.get("u", ""))
-    ref = unb64(request.args.get("ref", "")) or (BASE + "/")
     if not url:
         return jsonify({"error": "missing u"}), 400
-    r, final_url = fetch_seg_with_fallback(url, ref, stream=False)
-    if not r:
-        return jsonify({"error": "fetch failed"}), 502
-    return jsonify({
-        "final_url": final_url,
-        "status": r.status_code,
-        "ctype": r.headers.get("Content-Type"),
-        "encoding": r.headers.get("Content-Encoding"),
-        "len": len(r.content),
-        "head": r.text[:1500],
-    })
+    try:
+        r = robust_get(url, referer=BASE + "/", timeout=15, retries=2, stream=True)
+    except Exception:
+        return jsonify({"error": "img fetch failed"}), 502
+    ctype = r.headers.get("Content-Type") or "image/jpeg"
+    def gen():
+        for chunk in r.iter_content(chunk_size=32 * 1024):
+            if chunk:
+                yield chunk
+    return Response(stream_with_context(gen()), mimetype=ctype)
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=3000, threaded=True)

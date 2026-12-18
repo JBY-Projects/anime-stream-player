@@ -7,68 +7,149 @@
   <style>
     * { box-sizing: border-box; }
     body {
-      background: #111; color: #eee; font-family: system-ui, sans-serif;
-      margin: 0; padding: 16px; display: flex; gap: 16px;
+      background: #0d0d10; color: #eee; font-family: system-ui, sans-serif;
+      margin: 0; padding: 14px; display: flex; gap: 14px;
       height: 100vh; overflow: hidden;
     }
-    .left { flex: 1 1 65%; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-    .right { flex: 1 1 35%; display: flex; flex-direction: column; gap: 10px; min-width: 300px; max-width: 420px; }
-    video { background: #000; border-radius: 8px; width: 100%; max-height: 56vh; outline: none; }
-    #status {
-      font-size: 13px; opacity: .85; padding: 6px 10px;
-      background: #1a1a1a; border-radius: 6px; word-break: break-word;
+
+    /* LEFT: player, controls, search, latest/results */
+    .left {
+      flex: 1 1 64%; display: flex; flex-direction: column; gap: 10px;
+      min-width: 0; height: 100%; overflow: hidden;
     }
-    .row { display: flex; gap: 8px; align-items: center; }
+    /* RIGHT: banner, trending, episodes */
+    .right {
+      flex: 1 1 36%; display: flex; flex-direction: column; gap: 8px;
+      min-width: 300px; max-width: 460px; height: 100%; overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    video {
+      background: #000; border-radius: 8px; width: 100%;
+      max-height: 42vh; outline: none; flex-shrink: 0;
+    }
+    #status {
+      font-size: 12px; opacity: .85; padding: 6px 10px;
+      background: #18181c; border-radius: 6px; word-break: break-word;
+      flex-shrink: 0;
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
     .controls {
-      display: flex; gap: 8px; flex-wrap: wrap; padding: 10px;
-      background: #161616; border-radius: 8px;
+      display: flex; gap: 8px; flex-wrap: wrap; padding: 9px;
+      background: #141418; border: 1px solid #222; border-radius: 8px;
+      flex-shrink: 0;
     }
     .controls label {
-      font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
-      opacity: .6; display: block; margin-bottom: 4px;
+      font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
+      opacity: .55; display: block; margin-bottom: 3px;
     }
     .controls select {
-      padding: 7px 10px; border-radius: 6px; border: 1px solid #333;
-      background: #1c1c1c; color: #eee; font-size: 13px; min-width: 110px;
+      padding: 6px 9px; border-radius: 6px; border: 1px solid #2a2a30;
+      background: #1b1b20; color: #eee; font-size: 12px; min-width: 92px;
     }
     input, button {
-      padding: 8px 10px; border-radius: 6px; border: 1px solid #333;
-      background: #1c1c1c; color: #eee; font-size: 14px;
+      padding: 8px 10px; border-radius: 6px; border: 1px solid #2a2a30;
+      background: #1b1b20; color: #eee; font-size: 13px;
     }
     input { flex: 1; min-width: 0; }
     button { cursor: pointer; }
-    button:hover { background: #2a2a2a; }
+    button:hover { background: #2a2a32; }
     .panel-title {
-      font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+      font-size: 11px; text-transform: uppercase; letter-spacing: .08em;
       opacity: .55; margin: 4px 0 2px;
     }
-    #results, #eps {
-      flex: 1; overflow-y: auto; background: #151515; border-radius: 8px;
-      padding: 6px; display: flex; flex-direction: column; gap: 4px;
+
+    /* Poster grid on left under search */
+    #results {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: 10px; overflow-y: auto; padding: 6px;
+      background: #141418; border-radius: 8px; flex: 1 1 auto;
+      align-content: start; min-height: 0;
     }
+    .grid-card { cursor: pointer; }
+    .grid-card img {
+      width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px;
+      background: #1c1c22; display: block;
+    }
+    .grid-card .gtitle {
+      font-size: 11px; line-height: 1.25; margin-top: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; opacity: .88;
+    }
+    .grid-card.active img { outline: 2px solid #3b82f6; }
+
+    /* Hero banner on right */
+    .hero {
+      position: relative; border-radius: 10px; overflow: hidden;
+      min-height: 140px; max-height: 190px; background: #16161b;
+      display: flex; align-items: flex-end; cursor: pointer;
+      border: 1px solid #222; flex-shrink: 0;
+    }
+    .hero img.bg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; opacity: .55; filter: blur(2px) brightness(.65);
+    }
+    .hero .hero-info {
+      position: relative; z-index: 2; padding: 12px;
+      background: linear-gradient(transparent, rgba(0,0,0,.85));
+      width: 100%;
+    }
+    .hero .hero-title { font-size: 15px; font-weight: 700; margin-bottom: 3px; }
+    .hero .hero-syn {
+      font-size: 11px; opacity: .8; line-height: 1.3;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hero .hero-poster {
+      position: absolute; right: 12px; bottom: 12px; width: 68px;
+      border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.7); z-index: 3;
+    }
+
+    /* Trending rail on right */
+    .rail {
+      display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px;
+      scrollbar-width: thin; flex-shrink: 0;
+    }
+    .rail-card {
+      width: 88px; flex-shrink: 0; cursor: pointer; position: relative;
+    }
+    .rail-card .num {
+      position: absolute; top: 4px; left: 5px; font-size: 10px;
+      font-weight: 800; color: #fff; background: rgba(0,0,0,.7);
+      padding: 1px 4px; border-radius: 4px;
+    }
+    .rail-card img {
+      width: 88px; height: 124px; object-fit: cover; border-radius: 6px;
+      background: #1c1c22; display: block;
+    }
+    .rail-card .rtitle {
+      font-size: 10px; line-height: 1.25; margin-top: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden; opacity: .88;
+    }
+    .rail-card:hover img { outline: 2px solid #3b82f6; }
+
+    /* Episodes grid on right */
     #eps {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
-      align-content: start; gap: 4px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+      gap: 4px; overflow-y: auto; background: #141418; border-radius: 8px;
+      padding: 6px; max-height: 170px; align-content: start;
+      flex-shrink: 0;
     }
-    .item {
-      padding: 8px 10px; border-radius: 6px; background: #1d1d1d;
-      cursor: pointer; font-size: 14px; flex-shrink: 0;
-    }
-    .item:hover { background: #292929; }
-    .item.active { background: #2f4f7f; }
     .ep {
-      padding: 8px 4px; text-align: center; background: #1d1d1d;
-      border-radius: 6px; cursor: pointer; font-size: 13px;
+      padding: 7px 4px; text-align: center; background: #1d1d24;
+      border-radius: 6px; cursor: pointer; font-size: 12px;
     }
-    .ep:hover { background: #292929; }
-    .ep.active { background: #2f4f7f; font-weight: 600; }
+    .ep:hover { background: #292933; }
+    .ep.active { background: #2563eb; font-weight: 600; }
   </style>
 </head>
 <body>
 
+  <!-- LEFT: player + controls + search + latest/results -->
   <div class="left">
     <video id="v" controls playsinline crossorigin="anonymous"></video>
-    <div id="status">search an anime to begin</div>
+    <div id="status">loading home...</div>
 
     <div class="controls">
       <div>
@@ -99,14 +180,29 @@
     </div>
 
     <div class="row">
-      <input id="q" placeholder="search anime..." value="one piece">
+      <input id="q" placeholder="search anime..." value="">
       <button onclick="doSearch()">search</button>
+      <button onclick="loadHome()">home</button>
     </div>
+
+    <div class="panel-title">latest / results</div>
+    <div id="results"></div>
   </div>
 
+  <!-- RIGHT: banner + trending + episodes -->
   <div class="right">
-    <div class="panel-title">results</div>
-    <div id="results"></div>
+    <div class="hero" id="hero" style="display:none">
+      <img class="bg" id="heroBg" src="" alt="">
+      <img class="hero-poster" id="heroPoster" src="" alt="">
+      <div class="hero-info">
+        <div class="hero-title" id="heroTitle"></div>
+        <div class="hero-syn" id="heroSyn"></div>
+      </div>
+    </div>
+
+    <div class="panel-title">trending</div>
+    <div class="rail" id="rail"></div>
+
     <div class="panel-title">episodes</div>
     <div id="eps"></div>
   </div>
@@ -124,6 +220,81 @@
       document.getElementById("status").textContent = msg;
     }
 
+    function fullUrl(u) {
+      if (!u) return "";
+      if (u.startsWith("http://") || u.startsWith("https://")) return u;
+      return API + u;
+    }
+
+    function extractAnimeId(href) {
+      if (!href) return null;
+      const m = href.match(/-(\d+)(?:\?|$)/);
+      return m ? m[1] : null;
+    }
+
+    function makeCard(item, cls, index) {
+      const d = document.createElement("div");
+      d.className = cls;
+      const img = document.createElement("img");
+      img.src = fullUrl(item.poster);
+      img.alt = item.title || "";
+      img.loading = "lazy";
+      d.appendChild(img);
+      if (cls === "rail-card" && typeof index === "number") {
+        const num = document.createElement("div");
+        num.className = "num";
+        num.textContent = String(index + 1).padStart(2, "0");
+        d.appendChild(num);
+      }
+      const t = document.createElement("div");
+      t.className = cls === "rail-card" ? "rtitle" : "gtitle";
+      t.textContent = item.title;
+      d.appendChild(t);
+      const id = extractAnimeId(item.href);
+      d.onclick = () => {
+        document.querySelectorAll(".grid-card, .rail-card").forEach(x => x.classList.remove("active"));
+        d.classList.add("active");
+        if (id) loadEpisodes(id, item.title);
+      };
+      return d;
+    }
+
+    function renderBanner(b) {
+      const hero = document.getElementById("hero");
+      if (!b) { hero.style.display = "none"; return; }
+      hero.style.display = "flex";
+      const src = fullUrl(b.poster);
+      document.getElementById("heroBg").src = src;
+      document.getElementById("heroPoster").src = src;
+      document.getElementById("heroTitle").textContent = b.title || "";
+      document.getElementById("heroSyn").textContent = b.synopsis || "";
+      const id = extractAnimeId(b.href);
+      hero.onclick = () => { if (id) loadEpisodes(id, b.title); };
+    }
+
+    async function loadHome() {
+      setStatus("loading home...");
+      document.getElementById("rail").innerHTML = "";
+      document.getElementById("results").innerHTML = "";
+      document.getElementById("eps").innerHTML = "";
+      try {
+        const r = await fetch(`${API}/api/home`);
+        const j = await r.json();
+        renderBanner(j.banner);
+        const rail = document.getElementById("rail");
+        (j.top || []).forEach((item, idx) => {
+          rail.appendChild(makeCard(item, "rail-card", idx));
+        });
+        const results = document.getElementById("results");
+        (j.latest || []).forEach(item => {
+          results.appendChild(makeCard(item, "grid-card"));
+        });
+        setStatus(`home loaded — trending ${(j.top||[]).length}, latest ${(j.latest||[]).length}`);
+      } catch (e) {
+        setStatus("home failed: " + e.message);
+      }
+    }
+
     async function doSearch() {
       const q = document.getElementById("q").value.trim();
       if (!q) return;
@@ -134,21 +305,11 @@
         const r = await fetch(`${API}/api/anime/search?q=${encodeURIComponent(q)}`);
         const j = await r.json();
         const box = document.getElementById("results");
-        setStatus(`${j.results.length} results`);
-        for (const hit of j.results) {
-          const m = hit.href.match(/-(\d+)(?:\?|$)/);
-          if (!m) continue;
-          const id = m[1];
-          const d = document.createElement("div");
-          d.className = "item";
-          d.textContent = hit.title;
-          d.onclick = () => {
-            document.querySelectorAll(".item").forEach(x => x.classList.remove("active"));
-            d.classList.add("active");
-            loadEpisodes(id, hit.title);
-          };
-          box.appendChild(d);
+        for (const hit of (j.results || [])) {
+          if (!extractAnimeId(hit.href)) continue;
+          box.appendChild(makeCard(hit, "grid-card"));
         }
+        setStatus(`${(j.results || []).length} results`);
       } catch (e) {
         setStatus("search failed: " + e.message);
       }
@@ -196,9 +357,7 @@
 
     function clearSubtitles() {
       const v = document.getElementById("v");
-      for (let i = 0; i < v.textTracks.length; i++) {
-        v.textTracks[i].mode = "disabled";
-      }
+      for (let i = 0; i < v.textTracks.length; i++) v.textTracks[i].mode = "disabled";
       [...v.querySelectorAll("track")].forEach(t => t.remove());
       subtitleTracks = [];
     }
@@ -222,7 +381,7 @@
         track.kind = "subtitles";
         track.label = sub.label || sub.lang || `Sub ${idx + 1}`;
         track.srclang = sub.lang || "en";
-        track.src = API + sub.proxy;
+        track.src = fullUrl(sub.proxy);
         track.default = false;
         v.appendChild(track);
         subtitleTracks.push(track);
@@ -233,7 +392,6 @@
         sel.appendChild(o);
       });
 
-      // prefer English if present, otherwise first
       let pick = subs.findIndex(s => (s.lang || "").toLowerCase().startsWith("en"));
       if (pick === -1) pick = subs.length ? 0 : -1;
 
@@ -247,11 +405,8 @@
 
     function switchSubtitle() {
       const val = document.getElementById("selSub").value;
-      if (val === "off") {
-        setOnlyTrack(-1);
-      } else {
-        setOnlyTrack(parseInt(val, 10));
-      }
+      if (val === "off") setOnlyTrack(-1);
+      else setOnlyTrack(parseInt(val, 10));
     }
 
     function populateQualities(levels) {
@@ -300,31 +455,25 @@
         }
         selServer.value = j.server || prevServer || "";
 
-        const url = API + j.manifest;
+        const url = fullUrl(j.manifest);
         setStatus(`ep ${j.episode} | ${j.type.toUpperCase()} | ${j.server} | loading...`);
-
         populateSubtitles(j.subtitles || []);
 
         if (Hls.isSupported()) {
           hls = new Hls({ enableWorker: true });
           hls.loadSource(url);
           hls.attachMedia(v);
-          hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
             populateQualities(hls.levels || []);
             setStatus(`ep ${j.episode} | ${j.type.toUpperCase()} | ${j.server} | ready`);
             v.play().catch(() => {});
           });
           hls.on(Hls.Events.ERROR, (_, data) => {
-            console.error("hls error", data);
-            if (data.fatal) {
-              setStatus(`hls error: ${data.type} / ${data.details}`);
-            }
+            if (data.fatal) setStatus(`hls error: ${data.type} / ${data.details}`);
           });
         } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
           v.src = url;
           v.addEventListener("loadedmetadata", () => v.play().catch(()=>{}), { once: true });
-        } else {
-          setStatus("HLS not supported in this browser");
         }
       } catch (e) {
         setStatus("stream failed: " + e.message);
@@ -350,7 +499,7 @@
       if (e.key === "Enter") doSearch();
     });
 
-    doSearch();
+    loadHome();
   </script>
 </body>
 </html>
