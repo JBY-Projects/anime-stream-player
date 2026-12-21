@@ -23,13 +23,19 @@
   </header>
   <section class="collection panel" id="collection" hidden>
     <h2 id="collection-title"></h2>
-    <form id="tag-form" hidden>
-      <label for="new-tag">Create a personal tag</label>
-      <input id="new-tag" maxlength="40" required>
-      <button>Add tag</button>
-    </form>
-    <label id="tag-filter-label" for="tag-filter">Filter by tag</label>
-    <select id="tag-filter"></select>
+    <div class="saved-toolbar">
+      <div>
+        <label id="tag-filter-label" for="tag-filter">Filter by tag</label>
+        <select id="tag-filter"></select>
+      </div>
+      <form id="tag-form" hidden>
+        <label for="new-tag">Create a personal tag</label>
+        <div class="tag-input">
+          <input id="new-tag" maxlength="40" required>
+          <button>Add tag</button>
+        </div>
+      </form>
+    </div>
     <div id="collection-items"></div>
   </section>
   <div class="toast" id="toast" data-tone="success" hidden>

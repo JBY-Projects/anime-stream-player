@@ -205,7 +205,7 @@ function watchedTime(position) {
 
 function entryRow(item, removeAction) {
   const row = document.createElement("div");
-  row.className = item.episode ? "library-row history-row" : "library-row";
+  row.className = item.episode ? "library-row history-row" : "library-row saved-row";
   const poster = document.createElement("img");
   const artwork = document.createElement("div");
   artwork.className = "resume-artwork";
@@ -302,15 +302,20 @@ function renderLibrary() {
   const selected = filter.value;
   filter.replaceChildren(new Option("All tags", ""), ...libraryState.tags.map(tag => new Option(tag)));
   if (libraryState.tags.includes(selected)) filter.value = selected;
-  filter.hidden = history;
-  document.getElementById("tag-filter-label").hidden = history;
+  document.querySelector(".saved-toolbar").hidden = history;
   const items = history ? libraryState.history : libraryState.saved.filter(item => !filter.value || item.tag === filter.value);
   document.getElementById("collection-title").textContent = history ? "Watch History" : "My List";
   document.getElementById("tag-form").hidden = history;
   document.getElementById("collection").classList.toggle("history-collection", history);
   const target = document.getElementById("collection-items");
   target.replaceChildren(...items.map(item => entryRow(item, history ? "remove" : "unsave")));
-  if (!items.length) target.textContent = history ? "Your watched episodes will appear here." : "Save shows from their episode panel.";
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "collection-empty";
+    empty.textContent = history ? "Your watched episodes will appear here."
+      : filter.value ? "No saved titles have this tag." : "Save a title from its series page to build your list.";
+    target.append(empty);
+  }
 }
 
 async function handleLibraryAction(action, payload, message) {
