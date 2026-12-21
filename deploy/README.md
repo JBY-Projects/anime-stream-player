@@ -5,7 +5,8 @@ Clients must connect to the same Tailscale network as this computer, then
 sign in with the existing app administrator password. The domain needs an
 `aniwatch` A record pointing to this host's Tailscale IPv4 address, plus an
 `_acme-challenge.aniwatch` CNAME for the dedicated ACME DNS registration.
-DNS and certificate activation must finish before the address is usable.
+DNS and trusted HTTPS were activated and verified on 2026-12-21. The login
+page responds successfully, and unauthenticated API requests return 401.
 
 ## Application server
 
@@ -28,6 +29,8 @@ the existing Tailscale TCP 443 forwarding. Add a separate hostname block
 that proxies `aniwatch.jby-tech.online` to `http://127.0.0.1:8094`. Do not
 replace 9Drive's hostname block or start another listener on the same port.
 The shared proxy already starts after Windows sign-in.
+Its startup shortcut uses a local wrapper that explicitly sets the existing
+Caddy data/config directories, preserving certificates across restarts.
 
 ACME DNS credentials and machine-specific Caddy configurations are kept in
 ignored local storage. They must not be committed. Certificate validation

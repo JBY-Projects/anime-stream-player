@@ -6,6 +6,6 @@ Set-Location -LiteralPath $projectRoot
 New-Item -ItemType Directory -Force -Path (Join-Path $projectRoot 'instance') | Out-Null
 while ($true) {
     if (Get-NetTCPConnection -LocalPort 8094 -State Listen -ErrorAction SilentlyContinue) { exit }
-    & $python (Join-Path $projectRoot 'serve.py') *> (Join-Path $projectRoot 'instance/server.log')
+    Start-Process -FilePath $python -ArgumentList ('"' + (Join-Path $projectRoot 'serve.py') + '"') -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $projectRoot 'instance/server.stdout.log') -RedirectStandardError (Join-Path $projectRoot 'instance/server.log') -Wait
     Start-Sleep -Seconds 5
 }
