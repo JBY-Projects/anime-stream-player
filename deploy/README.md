@@ -42,3 +42,13 @@ the computer is off and until Windows sign-in starts the application and
 proxy. A full reboot must be checked manually after saving open work.
 Streaming consumes this computer's internet connection, including its upload
 bandwidth when watching from another network.
+
+## Home-screen installation
+
+Open the HTTPS address in Safari or Chrome while connected to Tailscale,
+then use Add to Home Screen / Install. The login and application pages both
+provide the Aniwatch manifest and purple play icon. Apple uses the 180px
+touch icon; Android uses the 192/512px manifest icons with mask-safe artwork.
+If an existing shortcut still shows its old image, remove that shortcut and
+add it again from the refreshed site. This does not delete server-side My
+List or history. Installation does not enable offline streaming.

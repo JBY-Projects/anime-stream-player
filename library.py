@@ -107,7 +107,7 @@ def install_library(app):
     def player():
         return send_from_directory(app.root_path, "player.html")
 
-    @app.get("/<any(player.css,library.js,icon.svg):asset>")
+    @app.get('/<any("player.css","library.js","icon.svg","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest"):asset>')
     def player_asset(asset):
         return send_from_directory(app.root_path, asset)
 
