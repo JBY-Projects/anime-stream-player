@@ -493,9 +493,8 @@ button:hover { border-color: var(--accent); }
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: .3rem .5rem;
-  border-top: 1px solid var(--border);
-  margin: 1rem 0 0;
-  padding-top: .75rem;
+  width: 100%;
+  margin: 0;
 }
 #browse[data-screen="watch"] #save-form label { grid-column: 1 / -1; margin: 0; }
 #browse[data-screen="watch"] #save-form button { margin: 0; }
@@ -543,6 +542,10 @@ button:hover { border-color: var(--accent); }
   #browse[data-screen="series"] .title-detail img { width: min(100%, 6.75rem); }
 }
 
+.episodes-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+.episodes-header h2 { margin: 0; }
+.episodes-header #save-form { margin: 0; }
+#episode-progress { scroll-margin-top: 1rem; }
 .pagination {
   grid-column: 1 / -1;
   display: flex;
@@ -566,6 +569,8 @@ button:hover { border-color: var(--accent); }
 #title-synopsis { font-size: .95rem; color: #d7cfdf; }
 #series-facts { gap: .4rem; }
 @media (max-width: 40rem) {
+  .episodes-header { align-items: flex-start; }
+  .episodes-header #save-form { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }
   .pagination { justify-content: center; gap: .5rem; }
   .pagination-summary { width: 100%; text-align: center; }
   .pagination-controls { margin-inline: 0; width: 100%; justify-content: center; }

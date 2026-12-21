@@ -137,16 +137,18 @@
     </div>
   </section>
     <section class="episodes panel">
-      <h2 id="series-title">Episodes</h2>
+      <div class="episodes-header">
+        <h2 id="series-title">Episodes</h2>
+        <form id="save-form" hidden>
+          <label for="save-tag">Save to My List</label>
+          <select id="save-tag"></select>
+          <button>Save</button>
+        </form>
+      </div>
       <p id="episode-status" role="status"></p>
       <div id="eps"></div>
       <div id="episode-progress" aria-label="Episode watch status"></div>
       <button id="next-episode" type="button" hidden>Next episode</button>
-      <form id="save-form" hidden>
-        <label for="save-tag">Save to My List</label>
-        <select id="save-tag"></select>
-        <button>Save</button>
-      </form>
     </section>
   </main>
 

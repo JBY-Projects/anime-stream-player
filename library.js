@@ -355,10 +355,10 @@ function paginate(items, size, key, container, render) {
     function change(target, focus) {
       listPages[key] = target;
       render();
-      const replacement = container.querySelector('.pagination[data-position="top"]');
+      const replacement = container.querySelector('.pagination');
       const control = replacement?.querySelector(`[data-focus="${focus}"]:not(:disabled)`) || replacement?.querySelector(window.matchMedia('(max-width: 40rem)').matches ? 'select' : '[aria-current="page"]');
       control?.focus({ preventScroll: true });
-      container.querySelector('.pagination')?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      container.scrollIntoView({ block: "start", behavior: "instant" });
     }
     const previous = libraryButton("Previous", () => change(page - 1, "previous"));
     previous.dataset.focus = "previous";
@@ -394,7 +394,6 @@ function paginate(items, size, key, container, render) {
     nav.append(summary, group);
     return nav;
   }
-  container.prepend(controls("top"));
   return { visible: items.slice(start, start + size), footer: controls("bottom") };
 }
 
