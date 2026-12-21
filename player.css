@@ -320,3 +320,17 @@ button:hover { border-color: var(--accent); }
   .history-row { grid-template-columns: 3.5rem minmax(0, 1fr); }
   .history-row .entry-actions { grid-column: 1 / -1; }
 }
+
+.catalog-tools {
+  display: grid;
+  grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .65rem;
+}
+.catalog-tools select, .catalog-query input { display: block; width: 100%; margin-top: .3rem; }
+.catalog-tools .clear-filters { background: transparent; color: var(--muted); }
+#catalog-retry { margin-bottom: .75rem; }
+@media (max-width: 36rem) {
+  .catalog-tools { grid-template-columns: minmax(0, 1fr) auto; }
+  .catalog-query { grid-column: 1 / -1; grid-row: 1; }
+}

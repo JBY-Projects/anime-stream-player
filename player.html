@@ -40,7 +40,7 @@
   <main id="browse" data-screen="browse">
     <section class="discovery">
       <h2>Browse anime</h2>
-    <div class="row">
+    <div class="row catalog-tools" role="search" aria-label="Anime catalog">
       <label for="genre">Genre
         <select id="genre">
           <option value="">All genres</option>
@@ -53,9 +53,10 @@
           <option value="sci-fi">Sci-fi</option>
         </select>
       </label>
-      <input id="q" type="search" aria-label="Search anime" placeholder="Search anime" maxlength="150" value="">
-      <button onclick="doSearch()">Search</button>
-      <button onclick="loadHome()">Reset</button>
+      <label class="catalog-query" for="q">Search
+        <input id="q" type="search" aria-label="Search anime" placeholder="Find an anime by title" maxlength="150">
+      </label>
+      <button type="button" class="clear-filters" id="clear-filters" hidden>Clear filters</button>
     </div>
 
       <button type="button" class="hero" id="hero" style="display:none">
@@ -77,6 +78,7 @@
       <section class="catalog">
         <h2 id="results-heading">Recently Added</h2>
         <p id="catalog-status" role="status"></p>
+        <button type="button" id="catalog-retry" hidden>Try again</button>
         <div id="results"></div>
       </section>
     </section>
@@ -206,6 +208,7 @@
       const requestId = ++catalogRequest;
       document.getElementById("q").value = "";
       document.getElementById("genre").value = "";
+      updateFilterControls();
       renderContinueWatching();
       document.getElementById("trending").hidden = false;
       document.getElementById("results-heading").textContent = "Recently Added";
@@ -227,7 +230,7 @@
         renderLibrary();
         catalogStatus(results.children.length ? "" : "No titles available.");
       } catch (e) {
-        if (requestId === catalogRequest) catalogStatus("Could not load the catalog. Use Home to retry.");
+        if (requestId === catalogRequest) catalogStatus("Could not load the catalog.", true);
       }
     }
 
@@ -235,6 +238,8 @@
       const q = document.getElementById("q").value.trim();
       const genre = document.getElementById("genre").value;
       renderContinueWatching();
+      clearTimeout(searchTimer);
+      updateFilterControls();
       if (!q && !genre) return loadHome();
       const requestId = ++catalogRequest;
       document.getElementById("trending").hidden = true;
@@ -253,7 +258,7 @@
         renderLibrary();
         catalogStatus(box.children.length ? "" : "No matching titles.");
       } catch (e) {
-        if (requestId === catalogRequest) catalogStatus(e.message);
+        if (requestId === catalogRequest) catalogStatus(e.message, true);
       }
     }
 
@@ -469,13 +474,29 @@
     document.getElementById("q").addEventListener("input", () => {
       clearTimeout(searchTimer);
       renderContinueWatching();
+      updateFilterControls();
       searchTimer = setTimeout(doSearch, 300);
     });
     document.getElementById("genre").addEventListener("change", () => {
       clearTimeout(searchTimer);
       doSearch();
     });
-    const catalogStatus = message => document.getElementById("catalog-status").textContent = message;
+    const clearFilters = document.getElementById("clear-filters");
+    const catalogRetry = document.getElementById("catalog-retry");
+    function updateFilterControls() {
+      clearFilters.hidden = !document.getElementById("q").value && !document.getElementById("genre").value;
+    }
+    clearFilters.addEventListener("click", () => {
+      clearTimeout(searchTimer);
+      loadHome();
+      document.getElementById("q").focus();
+    });
+    catalogRetry.addEventListener("click", doSearch);
+
+    function catalogStatus(message, retry = false) {
+      document.getElementById("catalog-status").textContent = message;
+      catalogRetry.hidden = !retry;
+    }
     const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
   <script src="/library.js"></script>
