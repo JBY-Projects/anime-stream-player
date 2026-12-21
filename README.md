@@ -91,6 +91,9 @@ the password. Restart Flask after a password reset to invalidate old sessions.
 
 ## CLI stream probe
 
+For private personal hosting with HTTPS, Tailscale, and Windows sign-in
+startup, see [the deployment guide](deploy/README.md).
+
 The probe follows the complete search-to-segment chain and reports where it
 succeeded or failed:
 
