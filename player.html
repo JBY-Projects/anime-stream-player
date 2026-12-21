@@ -101,9 +101,12 @@
   <section class="screen panel" aria-label="Video player">
     <h2 id="watch-title" tabindex="-1">Watch</h2>
     <video id="v" controls playsinline crossorigin="anonymous"></video>
-    <div id="status" role="status"></div>
-
-    <div class="controls">
+    <div class="playback-settings">
+      <div class="playback-heading">
+        <h3 id="playback-options">Playback settings</h3>
+        <div id="status" role="status"></div>
+      </div>
+      <div class="controls" role="group" aria-labelledby="playback-options">
       <div>
         <label for="selType">Type</label>
         <select id="selType" onchange="reloadStream()">
@@ -129,20 +132,20 @@
           <option value="off">off</option>
         </select>
       </div>
+      </div>
     </div>
-
   </section>
     <section class="episodes panel">
       <h2 id="series-title">Episodes</h2>
       <p id="episode-status" role="status"></p>
+      <div id="eps"></div>
+      <div id="episode-progress" aria-label="Episode watch status"></div>
+      <button id="next-episode" type="button" hidden>Next episode</button>
       <form id="save-form" hidden>
         <label for="save-tag">Save to My List</label>
         <select id="save-tag"></select>
         <button>Save</button>
       </form>
-      <div id="eps"></div>
-      <div id="episode-progress" aria-label="Episode watch status"></div>
-      <button id="next-episode" type="button" hidden>Next episode</button>
     </section>
   </main>
 
