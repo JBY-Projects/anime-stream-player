@@ -337,40 +337,65 @@ let pagedAnime = null;
 
 function paginate(items, size, key, container, render) {
   const pages = Math.ceil(items.length / size);
-  listPages[key] = Math.max(0, Math.min(listPages[key], pages - 1));
-  const page = listPages[key];
+  const page = listPages[key] = Math.max(0, Math.min(listPages[key], pages - 1));
   const start = page * size;
-  const controls = document.createElement("nav");
-  controls.className = "pagination";
-  controls.setAttribute("aria-label", key === "episodes" ? "Episode pages" : "Collection pages");
-  controls.hidden = pages <= 1;
-  const previous = libraryButton("Previous", () => {
-    listPages[key]--;
-    render();
-    container.querySelector(".pagination select")?.focus();
-  });
-  previous.disabled = page === 0;
-  const next = libraryButton("Next", () => {
-    listPages[key]++;
-    render();
-    container.querySelector(".pagination select")?.focus();
-  });
-  next.disabled = page >= pages - 1;
-  const select = document.createElement("select");
-  select.setAttribute("aria-label", "Choose " + key + " page");
-  for (let index = 0; index < pages; index++) {
-    const first = index * size;
-    select.add(new Option(`${first + 1}–${Math.min(first + size, items.length)} of ${items.length}`, String(index)));
+  const label = key === "episodes" ? "Episodes" : key === "history" ? "History" : "Titles";
+  function controls(position) {
+    const nav = document.createElement("nav");
+    nav.className = "pagination";
+    nav.dataset.position = position;
+    nav.setAttribute("aria-label", `${label} pagination, ${position}`);
+    nav.hidden = pages <= 1;
+    const summary = document.createElement("p");
+    summary.className = "pagination-summary";
+    summary.textContent = `${label} ${start + 1}–${Math.min(start + size, items.length)} of ${items.length}`;
+    summary.setAttribute("aria-live", "polite");
+    const group = document.createElement("div");
+    group.className = "pagination-controls";
+    function change(target, focus) {
+      listPages[key] = target;
+      render();
+      const replacement = container.querySelector('.pagination[data-position="top"]');
+      const control = replacement?.querySelector(`[data-focus="${focus}"]:not(:disabled)`) || replacement?.querySelector(window.matchMedia('(max-width: 40rem)').matches ? 'select' : '[aria-current="page"]');
+      control?.focus({ preventScroll: true });
+      container.querySelector('.pagination')?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    const previous = libraryButton("Previous", () => change(page - 1, "previous"));
+    previous.dataset.focus = "previous";
+    previous.disabled = page === 0;
+    const next = libraryButton("Next", () => change(page + 1, "next"));
+    next.dataset.focus = "next";
+    next.disabled = page >= pages - 1;
+    const numbers = document.createElement("div");
+    numbers.className = "pagination-pages";
+    const visible = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter(value => value >= 0 && value < pages).sort((a, b) => a - b);
+    visible.forEach((value, index) => {
+      if (index && value - visible[index - 1] > 1) {
+        const gap = document.createElement("span");
+        gap.className = "pagination-gap";
+        gap.textContent = "…";
+        gap.setAttribute("aria-hidden", "true");
+        numbers.append(gap);
+      }
+      const button = libraryButton(String(value + 1), () => change(value, `page-${value}`));
+      button.dataset.focus = `page-${value}`;
+      button.setAttribute("aria-label", `Page ${value + 1}`);
+      if (value === page) button.setAttribute("aria-current", "page");
+      numbers.append(button);
+    });
+    const select = document.createElement("select");
+    select.className = "pagination-select";
+    select.dataset.focus = "select";
+    select.setAttribute("aria-label", `Choose ${label.toLowerCase()} page`);
+    for (let index = 0; index < pages; index++) select.add(new Option(`Page ${index + 1} of ${pages}`, String(index)));
+    select.value = String(page);
+    select.addEventListener("change", () => change(Number(select.value), "select"));
+    group.append(previous, numbers, select, next);
+    nav.append(summary, group);
+    return nav;
   }
-  select.value = String(page);
-  select.addEventListener("change", () => {
-    listPages[key] = Number(select.value);
-    render();
-    container.querySelector(".pagination select")?.focus();
-  });
-  controls.append(previous, select, next);
-  container.prepend(controls);
-  return items.slice(start, start + size);
+  container.prepend(controls("top"));
+  return { visible: items.slice(start, start + size), footer: controls("bottom") };
 }
 
 function renderSeriesLibrary() {
@@ -417,7 +442,8 @@ function renderSeriesLibrary() {
 
   const progress = document.getElementById("episode-progress");
   progress.replaceChildren();
-  const pageButtons = activeView === "series" ? paginate(buttons, 20, "episodes", progress, renderSeriesLibrary) : buttons;
+  const pagination = activeView === "series" ? paginate(buttons, 20, "episodes", progress, renderSeriesLibrary) : null;
+  const pageButtons = pagination?.visible ?? buttons;
   for (const button of buttons) {
     const episode = button.dataset.episode;
     const entry = entries.find(item => item.episode === episode);
@@ -442,6 +468,7 @@ function renderSeriesLibrary() {
     row.append(play, status, toggle);
     progress.append(row);
   }
+  if (pagination) progress.append(pagination.footer);
 }
 
 function renderLibrary() {
@@ -461,8 +488,9 @@ function renderLibrary() {
   document.getElementById("collection").classList.toggle("history-collection", history);
   const target = document.getElementById("collection-items");
   target.replaceChildren();
-  const visible = paginate(items, 12, history ? "history" : "saved", target, renderLibrary);
-  target.append(...visible.map(item => entryRow(item, history ? "remove" : "unsave")));
+  const pagination = paginate(items, 12, history ? "history" : "saved", target, renderLibrary);
+  target.append(...pagination.visible.map(item => entryRow(item, history ? "remove" : "unsave")));
+  target.append(pagination.footer);
   if (!items.length) {
     const empty = document.createElement("p");
     empty.className = "collection-empty";
