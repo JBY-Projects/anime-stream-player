@@ -9,6 +9,7 @@ from pathlib import Path
 
 import click
 from flask import abort, jsonify, redirect, render_template, request, send_from_directory, session
+from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BUILT_IN_TAGS = ("Watch Later", "Watching", "Completed")
@@ -64,7 +65,13 @@ def install_library(app):
 
     def verify_token(value):
         if not isinstance(value, str) or not secrets.compare_digest(token(), value):
-            abort(403)
+            abort(403, description="This session could not verify the request. Refresh and try again.")
+
+    @app.errorhandler(HTTPException)
+    def http_error(error):
+        if request.path.startswith("/api/"):
+            return jsonify(error=error.description), error.code
+        return error
 
     @app.before_request
     def require_admin():
@@ -126,9 +133,9 @@ def install_library(app):
     @app.post("/api/library/<action>")
     def edit_library(action):
         verify_token(request.headers.get("X-CSRF-Token"))
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not isinstance(data, dict):
-            abort(400)
+            abort(400, description="Send a valid JSON object.")
         with closing(database()) as db, db:
             if action == "tag":
                 tag = text(data, "tag", 40)

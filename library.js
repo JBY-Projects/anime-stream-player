@@ -175,7 +175,14 @@ async function libraryWrite(action, payload, keepalive = false) {
     body: JSON.stringify(payload),
     keepalive,
   });
-  if (!response.ok) throw new Error("Could not save the change. Try again.");
+  if (response.status === 401) {
+    location.assign("/login");
+    throw new Error("Your session expired. Sign in again.");
+  }
+  if (!response.ok) {
+    const result = await response.json().catch(() => null);
+    throw new Error(result?.error || "Could not save the change. Try again.");
+  }
 }
 
 function showView(view) {
@@ -235,6 +242,10 @@ function entryRow(item, removeAction) {
   }
   if (removeAction) {
     actions.append(libraryButton("Remove", async () => {
+      const description = removeAction === "remove"
+        ? `Remove Episode ${item.episode} from History and clear its saved position?`
+        : `Remove “${item.title}” from ${item.tag}?`;
+      if (!window.confirm(description)) return;
       try {
         if (removeAction === "remove" && playback?.anime === item.anime && playback.episode === item.episode) {
           playback = null;
@@ -304,10 +315,17 @@ function renderSeriesLibrary() {
   const tags = document.getElementById("series-tags");
   document.getElementById("series-library-label").textContent = saved.length ? "In My List" : "";
   tags.replaceChildren(...saved.map(item => {
-    const button = libraryButton(item.tag + " ×", () =>
-      handleLibraryAction("unsave", item, "Tag removed from this series."));
-    button.setAttribute("aria-label", "Remove " + item.tag + " tag");
-    return button;
+    const chip = document.createElement("span");
+    chip.className = "series-tag-chip";
+    const name = document.createElement("span");
+    name.textContent = item.tag;
+    const remove = libraryButton("×", () => {
+      if (!window.confirm(`Remove “${item.tag}” from this series?`)) return;
+      handleLibraryAction("unsave", item, "Tag removed from this series.");
+    });
+    remove.setAttribute("aria-label", "Remove " + item.tag + " tag");
+    chip.append(name, remove);
+    return chip;
   }));
 
   const latest = entries.find(item => buttons.some(button => button.dataset.episode === item.episode));
@@ -341,10 +359,12 @@ function renderSeriesLibrary() {
     status.className = "series-episode-state";
     status.dataset.state = state;
     status.textContent = state || "Unwatched";
-    const toggle = libraryButton(entry?.completed ? "Mark unwatched" : "Mark watched", () =>
+    const toggle = libraryButton(entry?.completed ? "Mark unwatched" : "Mark watched", () => {
+      if (entry?.completed && !window.confirm(`Mark Episode ${episode} unwatched and clear its saved position?`)) return;
       handleLibraryAction(entry?.completed ? "remove" : "progress",
         { anime, episode, title, position: entry?.position ?? 0, completed: true },
-        entry?.completed ? "Episode marked unwatched." : "Episode marked watched."));
+        entry?.completed ? "Episode marked unwatched." : "Episode marked watched.");
+    });
     toggle.setAttribute("aria-label", toggle.textContent + " · Episode " + episode);
     row.append(play, status, toggle);
     progress.append(row);

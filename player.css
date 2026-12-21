@@ -502,3 +502,20 @@ button:hover { border-color: var(--accent); }
 @media (max-width: 58rem) {
   #browse[data-screen="watch"] { grid-template-columns: minmax(0, 1fr); }
 }
+
+.series-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  padding-inline-start: .7rem;
+  border-radius: .55rem;
+  background: #332642;
+  color: var(--accent);
+}
+#series-tags .series-tag-chip button {
+  width: 44px;
+  padding: 0;
+  margin-inline-start: .2rem;
+  border-color: transparent;
+  background: transparent;
+}
+#series-tags .series-tag-chip button:hover { background: #ffffff12; }
