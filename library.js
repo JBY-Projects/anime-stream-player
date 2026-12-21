@@ -74,6 +74,7 @@ async function navigate(state, record = true) {
     await loadEpisodes(item.anime, item.title);
   }
   if (version !== navigation) return;
+  renderSeriesLibrary();
   if (episode) {
     const buttons = [...document.querySelectorAll("#eps button")];
     const index = buttons.findIndex(button => button.dataset.episode === episode);
@@ -293,8 +294,62 @@ function renderContinueWatching() {
   document.getElementById("continue-items").replaceChildren(...ongoing.map(resumeCard));
 }
 
+function renderSeriesLibrary() {
+  if (!["series", "watch"].includes(activeView)) return;
+  const anime = String(currentAnimeId || "");
+  const title = currentTitle;
+  const entries = (libraryState?.history || []).filter(item => item.anime === anime);
+  const saved = (libraryState?.saved || []).filter(item => item.anime === anime);
+  const buttons = [...document.querySelectorAll("#eps button")];
+  const tags = document.getElementById("series-tags");
+  document.getElementById("series-library-label").textContent = saved.length ? "In My List" : "";
+  tags.replaceChildren(...saved.map(item => {
+    const button = libraryButton(item.tag + " ×", () =>
+      handleLibraryAction("unsave", item, "Tag removed from this series."));
+    button.setAttribute("aria-label", "Remove " + item.tag + " tag");
+    return button;
+  }));
+
+  const latest = entries.find(item => buttons.some(button => button.dataset.episode === item.episode));
+  const selected = buttons.find(button => button.dataset.episode === latest?.episode);
+  const next = latest?.completed ? selected?.nextElementSibling : selected;
+  const start = latest ? next || buttons.find(button => !entries.some(item =>
+    item.episode === button.dataset.episode && item.completed)) || buttons[0] : buttons[0];
+  const primary = document.getElementById("series-play");
+  primary.replaceChildren();
+  if (start) {
+    const episode = start.dataset.episode;
+    const label = latest && !latest.completed
+      ? `Resume Episode ${episode} · ${watchedTime(latest.position)}`
+      : latest ? (next ? `Watch next · Episode ${episode}` : `Watch Episode ${episode}`) : "Start watching";
+    primary.append(libraryButton(label, () => start.click()));
+  }
+
+  const progress = document.getElementById("episode-progress");
+  progress.replaceChildren();
+  for (const button of buttons) {
+    const episode = button.dataset.episode;
+    const entry = entries.find(item => item.episode === episode);
+    const state = entry?.completed ? "Watched" : entry ? "In progress" : "";
+    button.dataset.status = state;
+    button.setAttribute("aria-label", state ? `Episode ${episode}, ${state}` : episode);
+    if (activeView !== "series" || !libraryState) continue;
+    const row = document.createElement("div");
+    const status = document.createElement("span");
+    status.textContent = `Episode ${episode} · ${state || "Unwatched"}`;
+    const toggle = libraryButton(entry?.completed ? "Mark unwatched" : "Mark watched", () =>
+      handleLibraryAction(entry?.completed ? "remove" : "progress",
+        { anime, episode, title, position: entry?.position ?? 0, completed: true },
+        entry?.completed ? "Episode marked unwatched." : "Episode marked watched."));
+    toggle.setAttribute("aria-label", toggle.textContent + " · Episode " + episode);
+    row.append(status, toggle);
+    progress.append(row);
+  }
+}
+
 function renderLibrary() {
   if (!libraryState) return;
+  renderSeriesLibrary();
   renderContinueWatching();
   if (activeView !== "saved" && activeView !== "history") return;
   const history = activeView === "history";

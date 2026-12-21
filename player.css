@@ -380,3 +380,28 @@ button:hover { border-color: var(--accent); }
 @media (max-width: 36rem) {
   .saved-toolbar { grid-template-columns: minmax(0, 1fr); }
 }
+
+.series-overview { min-width: 0; }
+#title-synopsis:empty, #series-library-label:empty, #episode-progress:empty { display: none; }
+#series-play { margin-block: 1rem; }
+#series-play button { background: var(--accent); color: #211431; font-weight: 750; text-align: left; }
+#series-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+#series-tags button { background: #332642; color: var(--accent); }
+#episode-progress { margin-top: 1rem; max-height: 18rem; overflow: auto; }
+#episode-progress > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .4rem 0;
+  border-top: 1px solid var(--border);
+}
+#episode-progress span { color: var(--muted); font-size: .85rem; }
+.ep[data-status="Watched"]:not(.active) { color: #a6e7cc; }
+.ep[data-status="In progress"]:not(.active) { border-color: var(--accent); }
+@media (max-width: 36rem) {
+  .title-detail { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); }
+  .title-detail img { width: 100%; }
+  .title-detail img[hidden] + .series-overview { grid-column: 1 / -1; }
+}

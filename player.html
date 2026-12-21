@@ -90,7 +90,13 @@
     </section>
     <section class="title-detail panel" id="title-detail">
       <img id="title-poster" alt="" hidden>
-      <div><h2 id="title-name" tabindex="-1"></h2><p id="title-synopsis"></p></div>
+      <div class="series-overview">
+        <h2 id="title-name" tabindex="-1"></h2>
+        <p id="title-synopsis"></p>
+        <div id="series-play"></div>
+        <p id="series-library-label"></p>
+        <div id="series-tags" aria-label="Saved tags"></div>
+      </div>
     </section>
   <section class="screen panel" aria-label="Video player">
     <h2 id="watch-title" tabindex="-1">Watch</h2>
@@ -135,6 +141,7 @@
         <button>Save</button>
       </form>
       <div id="eps"></div>
+      <div id="episode-progress" aria-label="Episode watch status"></div>
       <button id="next-episode" type="button" hidden>Next episode</button>
     </section>
   </main>
@@ -215,7 +222,7 @@
       document.getElementById("q").value = "";
       document.getElementById("genre").value = "";
       updateFilterControls();
-      renderContinueWatching();
+      window.renderContinueWatching?.();
       document.getElementById("trending").hidden = false;
       document.getElementById("results-heading").textContent = "Recently Added";
       catalogStatus("Loading catalog…");
@@ -243,7 +250,7 @@
     async function doSearch() {
       const q = document.getElementById("q").value.trim();
       const genre = document.getElementById("genre").value;
-      renderContinueWatching();
+      window.renderContinueWatching?.();
       clearTimeout(searchTimer);
       updateFilterControls();
       if (!q && !genre) return loadHome();
@@ -479,7 +486,7 @@
     let searchTimer;
     document.getElementById("q").addEventListener("input", () => {
       clearTimeout(searchTimer);
-      renderContinueWatching();
+      window.renderContinueWatching?.();
       updateFilterControls();
       searchTimer = setTimeout(doSearch, 300);
     });
