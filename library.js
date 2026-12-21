@@ -335,14 +335,18 @@ function renderSeriesLibrary() {
     button.setAttribute("aria-label", state ? `Episode ${episode}, ${state}` : episode);
     if (activeView !== "series" || !libraryState) continue;
     const row = document.createElement("div");
+    const play = libraryButton("Episode " + episode, () => button.click());
+    play.className = "series-episode-play";
     const status = document.createElement("span");
-    status.textContent = `Episode ${episode} · ${state || "Unwatched"}`;
+    status.className = "series-episode-state";
+    status.dataset.state = state;
+    status.textContent = state || "Unwatched";
     const toggle = libraryButton(entry?.completed ? "Mark unwatched" : "Mark watched", () =>
       handleLibraryAction(entry?.completed ? "remove" : "progress",
         { anime, episode, title, position: entry?.position ?? 0, completed: true },
         entry?.completed ? "Episode marked unwatched." : "Episode marked watched."));
     toggle.setAttribute("aria-label", toggle.textContent + " · Episode " + episode);
-    row.append(status, toggle);
+    row.append(play, status, toggle);
     progress.append(row);
   }
 }

@@ -405,3 +405,48 @@ button:hover { border-color: var(--accent); }
   .title-detail img { width: 100%; }
   .title-detail img[hidden] + .series-overview { grid-column: 1 / -1; }
 }
+
+/* Series overview and episode list */
+#browse[data-screen="series"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "detail" "sidebar";
+  max-width: 76rem;
+}
+#browse[data-screen="series"] .title-detail {
+  grid-template-columns: clamp(5rem, 18vw, 10rem) minmax(0, 1fr);
+  display: grid;
+  align-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: linear-gradient(120deg, #30233f, var(--surface) 72%);
+}
+#browse[data-screen="series"] .title-detail img { width: 100%; }
+#browse[data-screen="series"] #eps { display: none; }
+#browse[data-screen="series"] #save-form {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) auto;
+  align-items: end;
+  justify-content: start;
+  gap: .3rem .55rem;
+}
+#browse[data-screen="series"] #save-form label { grid-column: 1 / -1; margin: 0; }
+#browse[data-screen="series"] #save-form button { margin: 0; }
+#episode-progress { max-height: none; overflow: visible; }
+#episode-progress > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem) auto;
+  gap: .5rem .75rem;
+}
+#episode-progress .series-episode-play {
+  justify-self: start;
+  background: transparent;
+  border-color: transparent;
+  font-weight: 700;
+}
+#episode-progress .series-episode-play:hover { color: var(--accent); }
+#episode-progress .series-episode-state[data-state="Watched"] { color: #a6e7cc; }
+#episode-progress .series-episode-state[data-state="In progress"] { color: var(--accent); }
+@media (max-width: 30rem) {
+  #episode-progress > div { grid-template-columns: minmax(0, 1fr) auto; }
+  #episode-progress .series-episode-state { grid-row: 2; padding-inline: .7rem; }
+  #episode-progress button:last-child { grid-column: 2; grid-row: 1 / span 2; }
+}
