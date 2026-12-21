@@ -464,7 +464,10 @@ function renderSeriesLibrary() {
         entry?.completed ? "Episode marked unwatched." : "Episode marked watched.");
     });
     toggle.setAttribute("aria-label", toggle.textContent + " · Episode " + episode);
-    row.append(play, status, toggle);
+    const info = document.createElement("div");
+    info.className = "series-episode-info";
+    info.append(play, status);
+    row.append(info, toggle);
     progress.append(row);
   }
   if (pagination) progress.append(pagination.footer);

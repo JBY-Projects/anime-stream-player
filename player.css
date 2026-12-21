@@ -128,6 +128,7 @@ button:hover { border-color: var(--accent); }
 
 /* Administrator sign-in */
 .auth-page {
+  min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;
@@ -433,9 +434,10 @@ button:hover { border-color: var(--accent); }
 #episode-progress { max-height: none; overflow: visible; }
 #episode-progress > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: .5rem .75rem;
 }
+.series-episode-info { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 8rem); align-items: center; gap: .75rem; min-width: 0; }
 #episode-progress .series-episode-play {
   justify-self: start;
   background: transparent;
@@ -446,9 +448,8 @@ button:hover { border-color: var(--accent); }
 #episode-progress .series-episode-state[data-state="Watched"] { color: #a6e7cc; }
 #episode-progress .series-episode-state[data-state="In progress"] { color: var(--accent); }
 @media (max-width: 30rem) {
-  #episode-progress > div { grid-template-columns: minmax(0, 1fr) auto; }
-  #episode-progress .series-episode-state { grid-row: 2; padding-inline: .7rem; }
-  #episode-progress button:last-child { grid-column: 2; grid-row: 1 / span 2; }
+  .series-episode-info { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #episode-progress .series-episode-state { padding-inline: .7rem; }
 }
 
 /* Watch layout */
@@ -576,4 +577,79 @@ button:hover { border-color: var(--accent); }
   .pagination-controls { margin-inline: 0; width: 100%; justify-content: center; }
   .pagination-pages { display: none; }
   .pagination-select { display: block; flex: 1; max-width: 12rem; }
+}
+/* Mobile Safari and installed home-screen presentation. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body:not(.auth-page) {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+button, input, select { -webkit-appearance: none; appearance: none; }
+button { touch-action: manipulation; }
+input, select { max-width: 100%; min-width: 0; }
+select {
+  padding-inline-end: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23cdb2ff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right .75rem center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+}
+.auth-page {
+  padding-top: max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-top, 0px));
+  padding-right: max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-right, 0px));
+  padding-bottom: max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-bottom, 0px));
+  padding-left: max(clamp(1rem, 5vw, 3rem), env(safe-area-inset-left, 0px));
+}
+.brand-home img, .auth-brand img { border-radius: .55rem; }
+@media (hover: none), (max-width: 48rem) {
+  input, select, .pagination-select { font-size: 16px; }
+}
+@media (max-width: 45rem) {
+  .brand { gap: .8rem; padding-block: .85rem; }
+  .brand-home { gap: .5rem; }
+  .brand-home h1 { font-size: 1rem; line-height: 1.3; }
+  .brand nav { gap: .25rem; padding: .3rem; border: 1px solid var(--border); }
+  .brand nav button { padding: .5rem .25rem; font-size: .875rem; font-weight: 650; }
+  #logout { padding-inline: .65rem; font-size: .875rem; }
+  .panel { border-radius: 1rem; padding: 1rem; }
+  .catalog-tools { gap: .8rem; }
+  .history-row, .saved-row { padding: .85rem; border-radius: .85rem; }
+  .history-row .entry-actions > button { flex: 1; }
+  .entry-details strong { line-height: 1.4; }
+  .episodes-header { gap: 1rem; }
+  #episode-progress > div { align-items: center; padding-block: .65rem; }
+  #episode-progress .series-episode-play { padding-inline: 0; text-align: left; overflow-wrap: anywhere; }
+  #episode-progress .series-episode-state { padding: 0; font-size: .75rem; }
+  #episode-progress > div > button { padding-inline: .65rem; font-size: .8125rem; }
+  .series-episode-info { grid-template-columns: minmax(0, 1fr); gap: .15rem; }
+  .series-episode-info .series-episode-play { min-height: 44px; }
+  .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem .65rem; }
+  .playback-heading { align-items: flex-start; flex-direction: column; gap: .4rem; }
+  .playback-settings { padding: 1rem; }
+}
+@media (max-width: 36rem) {
+  #browse[data-screen="series"] .title-detail { grid-template-columns: 4.5rem minmax(0, 1fr); gap: .5rem 1rem; align-items: start; }
+  #browse[data-screen="series"] .title-detail > img { width: 4.5rem; grid-column: 1; grid-row: 1 / span 2; border-radius: .65rem; }
+  #browse[data-screen="series"] .series-overview { display: contents; }
+  #browse[data-screen="series"] #title-name { grid-column: 2; grid-row: 1; margin: 0; font-size: 1.3rem; line-height: 1.25; }
+  #browse[data-screen="series"] #series-facts { grid-column: 2; grid-row: 2; margin: 0; }
+  #browse[data-screen="series"] #title-poster[hidden] + .series-overview #title-name,
+  #browse[data-screen="series"] #title-poster[hidden] + .series-overview #series-facts { grid-column: 1 / -1; }
+  #browse[data-screen="series"] #title-synopsis,
+  #browse[data-screen="series"] #series-play,
+  #browse[data-screen="series"] #series-library-label,
+  #browse[data-screen="series"] #series-tags { grid-column: 1 / -1; }
+  #browse[data-screen="series"] #title-synopsis { margin-block: .5rem; line-height: 1.6; }
+  #browse[data-screen="series"] #series-play { margin-block: .5rem 0; }
+  #series-play button { width: 100%; text-align: center; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .auth-page { place-items: start center; }
+  .brand { padding-block: .5rem; }
+  #browse[data-screen="watch"] video { max-height: 75svh; object-fit: contain; }
+}
+@media (max-width: 30rem) {
+  .toast { inset-inline-start: max(.75rem, env(safe-area-inset-left, 0px)); inset-inline-end: max(.75rem, env(safe-area-inset-right, 0px)); max-inline-size: none; }
 }
