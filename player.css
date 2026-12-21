@@ -519,3 +519,26 @@ button:hover { border-color: var(--accent); }
   background: transparent;
 }
 #series-tags .series-tag-chip button:hover { background: #ffffff12; }
+
+#series-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: 0;
+  margin: .7rem 0 1rem;
+  list-style: none;
+}
+#series-facts:empty { display: none; }
+#series-facts li {
+  padding: .22rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  background: #171321;
+  color: var(--muted);
+  font-size: .8rem;
+}
+#title-synopsis { max-width: 68ch; line-height: 1.65; }
+@media (max-width: 36rem) {
+  #browse[data-screen="series"] .title-detail { grid-template-columns: minmax(0, 1fr); }
+  #browse[data-screen="series"] .title-detail img { width: min(100%, 6.75rem); }
+}

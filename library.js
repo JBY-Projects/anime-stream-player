@@ -54,6 +54,19 @@ function stopPlayback() {
   currentEp = null;
 }
 
+let seriesDetails = {};
+
+function renderSeriesFacts(details, count) {
+  const facts = document.getElementById("series-facts");
+  const labels = [details.format, details.year, count ? count + (count === 1 ? " episode" : " episodes") : "",
+    details.status, details.studio, ...(details.genres || [])];
+  facts.replaceChildren(...labels.filter(Boolean).map(label => {
+    const fact = document.createElement("li");
+    fact.textContent = label;
+    return fact;
+  }));
+}
+
 async function navigate(state, record = true) {
   const version = ++navigation;
   if (record) history.pushState(state, "", "#" + state.view);
@@ -65,7 +78,20 @@ async function navigate(state, record = true) {
     return;
   }
   document.getElementById("title-name").textContent = item.title;
-  document.getElementById("title-synopsis").textContent = item.synopsis || "";
+  if (view === "series") {
+    const synopsis = document.getElementById("title-synopsis");
+    synopsis.textContent = "";
+    seriesDetails = {};
+    renderSeriesFacts(seriesDetails, 0);
+    void readApi(`/api/anime/${item.anime}/details?${new URLSearchParams({ title: item.title })}`)
+      .then(details => {
+        if (version !== navigation) return;
+        seriesDetails = details;
+        synopsis.textContent = details.synopsis || "";
+        renderSeriesFacts(details, document.querySelectorAll("#eps button").length);
+      })
+      .catch(() => {});
+  }
   const poster = document.getElementById("title-poster");
   poster.hidden = !item.poster;
   if (item.poster) poster.src = fullUrl(item.poster);
@@ -75,6 +101,7 @@ async function navigate(state, record = true) {
   }
   if (version !== navigation) return;
   renderSeriesLibrary();
+  if (view === "series") renderSeriesFacts(seriesDetails, document.querySelectorAll("#eps button").length);
   if (episode) {
     const buttons = [...document.querySelectorAll("#eps button")];
     const index = buttons.findIndex(button => button.dataset.episode === episode);

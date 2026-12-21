@@ -400,6 +400,52 @@ def api_search():
         results = [item for item in results if query.casefold() in item["title"].casefold()]
     return jsonify(results=results)
 
+@app.get("/api/anime/<anime_id>/details")
+def api_details(anime_id):
+    title = request.args.get("title", "").strip()
+    if not re.fullmatch(r"[0-9]{1,20}", anime_id) or not 0 < len(title) <= 300:
+        return jsonify(error="Invalid series details request."), 400
+    key = f"details:{anime_id}"
+    cached = cget(key)
+    if cached:
+        return jsonify(cached)
+    try:
+        candidates = browse_search(title)
+        for card in candidates:
+            path = urlparse(card["href"]).path
+            match = re.fullmatch(r"/(?:watch/|anime/)?([A-Za-z0-9-]+-" + anime_id + r")/?", path)
+            if match:
+                break
+        else:
+            return jsonify(error="Series details are unavailable."), 404
+        response = robust_get(f"{BASE}/{match[1]}", timeout=6, retries=2)
+    except RuntimeError:
+        return jsonify(error="Series details are temporarily unavailable."), 502
+
+    soup = BeautifulSoup(response.text, "html.parser")
+    fields = {}
+    for row in soup.select(".anisc-info .item"):
+        label = row.select_one(".item-head")
+        if label:
+            name = label.get_text(strip=True).rstrip(":").lower()
+            value = row.get_text(" ", strip=True).removeprefix(label.get_text(strip=True)).strip()
+            fields[name] = value
+    year = re.search(r"\b(?:19|20)\d{2}\b", fields.get("aired", ""))
+    format_link = next((link for link in soup.select(".anisc-detail .breadcrumb a")
+                        if urlparse(link.get("href", "")).path in {"/tv", "/movie", "/ova", "/ona", "/special", "/music"}), None)
+    genres = [link.get_text(" ", strip=True) for link in soup.select(".anisc-info a[href*='/genres/']")]
+    result = {
+        "synopsis": fields.get("overview", ""),
+        "year": year[0] if year else "",
+        "format": format_link.get_text(" ", strip=True) if format_link else "",
+        "genres": list(dict.fromkeys(genres)),
+        "status": fields.get("status", ""),
+        "studio": fields.get("studios", ""),
+    }
+    cset(key, result)
+    return jsonify(result)
+
+
 @app.get("/api/anime/<anime_id>/episodes")
 def api_episodes(anime_id):
     if not re.fullmatch(r"[0-9]{1,20}", anime_id):
