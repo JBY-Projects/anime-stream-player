@@ -260,15 +260,22 @@ function entryRow(item, removeAction) {
   const actions = document.createElement("div");
   actions.className = "entry-actions";
   row.append(artwork, details, actions);
-  actions.append(libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
-    () => openTitle(item, item.episode)));
+  const primary = libraryButton(item.episode ? (item.completed ? "Watch again" : "Resume") : "Open series",
+    () => openTitle(item, item.episode));
+  primary.className = "entry-primary";
+  actions.append(primary);
+  const secondary = document.createElement("div");
+  secondary.className = "entry-secondary";
   if (removeAction === "remove" && item.dismissed && !item.completed) {
-    actions.append(libraryButton("Restore to Continue Watching", () => {
+    const restore = libraryButton("Restore", () => {
       handleLibraryAction("restore", item, "Restored to Continue Watching.");
-    }));
+    });
+    restore.setAttribute("aria-label", "Restore to Continue Watching");
+    restore.title = "Restore to Continue Watching";
+    secondary.append(restore);
   }
   if (removeAction) {
-    actions.append(libraryButton("Remove", async () => {
+    const remove = libraryButton("Remove", async () => {
       const description = removeAction === "remove"
         ? `Remove Episode ${item.episode} from History and clear its saved position?`
         : `Remove “${item.title}” from ${item.tag}?`;
@@ -282,8 +289,11 @@ function entryRow(item, removeAction) {
       } catch (error) {
         libraryStatus(error.message, "error");
       }
-    }));
+    });
+    remove.className = "entry-remove";
+    secondary.append(remove);
   }
+  if (secondary.childElementCount) actions.append(secondary);
   return row;
 }
 
@@ -366,6 +376,18 @@ function paginate(items, size, key, container, render) {
     const next = libraryButton("Next", () => change(page + 1, "next"));
     next.dataset.focus = "next";
     next.disabled = page >= pages - 1;
+    for (const [button, label, glyph] of [[previous, "Previous", "‹"], [next, "Next", "›"]]) {
+      button.className = "pagination-direction";
+      button.setAttribute("aria-label", `${label} page`);
+      const text = document.createElement("span");
+      text.className = "pagination-direction-label";
+      text.textContent = label;
+      const arrow = document.createElement("span");
+      arrow.className = "pagination-chevron";
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = glyph;
+      button.replaceChildren(text, arrow);
+    }
     const numbers = document.createElement("div");
     numbers.className = "pagination-pages";
     const visible = [...new Set([0, page - 1, page, page + 1, pages - 1])].filter(value => value >= 0 && value < pages).sort((a, b) => a - b);
