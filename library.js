@@ -332,10 +332,55 @@ function renderContinueWatching() {
   document.getElementById("continue-items").replaceChildren(...ongoing.map(resumeCard));
 }
 
+const listPages = { episodes: 0, saved: 0, history: 0 };
+let pagedAnime = null;
+
+function paginate(items, size, key, container, render) {
+  const pages = Math.ceil(items.length / size);
+  listPages[key] = Math.max(0, Math.min(listPages[key], pages - 1));
+  const page = listPages[key];
+  const start = page * size;
+  const controls = document.createElement("nav");
+  controls.className = "pagination";
+  controls.setAttribute("aria-label", key === "episodes" ? "Episode pages" : "Collection pages");
+  controls.hidden = pages <= 1;
+  const previous = libraryButton("Previous", () => {
+    listPages[key]--;
+    render();
+    container.querySelector(".pagination select")?.focus();
+  });
+  previous.disabled = page === 0;
+  const next = libraryButton("Next", () => {
+    listPages[key]++;
+    render();
+    container.querySelector(".pagination select")?.focus();
+  });
+  next.disabled = page >= pages - 1;
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Choose " + key + " page");
+  for (let index = 0; index < pages; index++) {
+    const first = index * size;
+    select.add(new Option(`${first + 1}–${Math.min(first + size, items.length)} of ${items.length}`, String(index)));
+  }
+  select.value = String(page);
+  select.addEventListener("change", () => {
+    listPages[key] = Number(select.value);
+    render();
+    container.querySelector(".pagination select")?.focus();
+  });
+  controls.append(previous, select, next);
+  container.prepend(controls);
+  return items.slice(start, start + size);
+}
+
 function renderSeriesLibrary() {
   if (!["series", "watch"].includes(activeView)) return;
   const anime = String(currentAnimeId || "");
   const title = currentTitle;
+  if (pagedAnime !== anime) {
+    pagedAnime = anime;
+    listPages.episodes = 0;
+  }
   const entries = (libraryState?.history || []).filter(item => item.anime === anime);
   const saved = (libraryState?.saved || []).filter(item => item.anime === anime);
   const buttons = [...document.querySelectorAll("#eps button")];
@@ -372,13 +417,14 @@ function renderSeriesLibrary() {
 
   const progress = document.getElementById("episode-progress");
   progress.replaceChildren();
+  const pageButtons = activeView === "series" ? paginate(buttons, 20, "episodes", progress, renderSeriesLibrary) : buttons;
   for (const button of buttons) {
     const episode = button.dataset.episode;
     const entry = entries.find(item => item.episode === episode);
     const state = entry?.completed ? "Watched" : entry ? "In progress" : "";
     button.dataset.status = state;
     button.setAttribute("aria-label", state ? `Episode ${episode}, ${state}` : episode);
-    if (activeView !== "series" || !libraryState) continue;
+    if (activeView !== "series" || !libraryState || !pageButtons.includes(button)) continue;
     const row = document.createElement("div");
     const play = libraryButton("Episode " + episode, () => button.click());
     play.className = "series-episode-play";
@@ -414,7 +460,9 @@ function renderLibrary() {
   document.getElementById("tag-form").hidden = history;
   document.getElementById("collection").classList.toggle("history-collection", history);
   const target = document.getElementById("collection-items");
-  target.replaceChildren(...items.map(item => entryRow(item, history ? "remove" : "unsave")));
+  target.replaceChildren();
+  const visible = paginate(items, 12, history ? "history" : "saved", target, renderLibrary);
+  target.append(...visible.map(item => entryRow(item, history ? "remove" : "unsave")));
   if (!items.length) {
     const empty = document.createElement("p");
     empty.className = "collection-empty";
@@ -516,6 +564,6 @@ media.addEventListener("ended", () => savePlaybackProgress(true));
 window.addEventListener("pagehide", () => savePlaybackProgress());
 refreshLibrary().catch(error => libraryStatus(error.message, "error"));
 
-document.getElementById("tag-filter").addEventListener("change", renderLibrary);
+document.getElementById("tag-filter").addEventListener("change", () => { listPages.saved = 0; renderLibrary(); });
 restoreRoute();
 loadHome();
