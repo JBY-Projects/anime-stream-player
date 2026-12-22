@@ -30,8 +30,7 @@ function button(text, action, primary = false) {
   return element;
 }
 
-async function storageSummary() {
-  const records = await listDownloads();
+async function storageSummary(records = downloadRecords) {
   const total = records.reduce((sum, record) => sum + (record.bytes || 0), 0);
   const estimate = await navigator.storage?.estimate?.().catch(() => ({})) || {};
   $('storage-summary').textContent = `${bytes(total)} saved on this device` + (estimate.quota ? ` · about ${bytes(Math.max(0, estimate.quota - (estimate.usage || 0)))} available for this site` : '');
@@ -43,48 +42,100 @@ async function refresh() {
   if (refreshing || !supportsDownloads()) return;
   refreshing = true;
   try {
-    const records = activeController ? await listDownloads() : await reconcileDownloads();
-    const list = $('saved-downloads');
-    const fragment = document.createDocumentFragment();
-    for (const record of records) {
-      if (activeController && record.id === activeController.downloadId) continue;
-      const card = document.createElement('article'); card.className = 'download-card';
-      const badge = document.createElement('span'); badge.className = 'download-badge' + (record.status === 'ready' ? ' ready' : '');
-      badge.textContent = ({ ready: 'Ready offline', downloading: 'Downloading in another tab', interrupted: 'Interrupted', canceled: 'Canceled', failed: 'Not downloaded', missing: 'Files missing' })[record.status] || 'Unavailable';
-      const title = document.createElement('h3'); title.textContent = record.item.title;
-      const detail = document.createElement('p'); detail.textContent = `Episode ${record.item.episode} · ${record.item.type.toUpperCase()} · ${record.quality} · ${bytes(record.bytes || 0)}`;
-      const status = document.createElement('p'); status.textContent = record.status === 'downloading' ? `${record.completed} of ${record.total || '…'} files saved` : record.message || '';
-      const actions = document.createElement('div'); actions.className = 'download-actions';
-      if (record.status === 'ready') actions.append(button((serverHistory.find(entry => episodeMatch(entry, record.item))?.completed || record.watched) ? 'Watch again' : record.position > 1 ? 'Resume offline' : 'Watch offline', () => play(record), true));
-      else if (record.status !== 'downloading') actions.append(button('Try again', () => choose(record.item)));
-      if (record.status !== 'downloading') actions.append(button('Remove', async () => {
-        if (!confirm(`Remove Episode ${record.item.episode} from this device? You can download it again while online.`)) return;
-        if (current?.id === record.id) closePlayer();
-        await removeDownload(record.id); await refresh();
-      }));
-      card.append(badge, title, detail);
-      if (record.status !== 'ready') card.append(status);
-      card.append(actions); fragment.append(card);
-    }
-    if (!fragment.childNodes.length) {
-      const empty = document.createElement('div'); empty.className = 'download-empty';
-      const heading = document.createElement('h3');
-      heading.textContent = activeController ? 'Download in progress' : 'No downloads yet';
-      empty.append(heading);
-      if (!activeController) {
-        const hint = document.createElement('p');
-        hint.textContent = 'Choose Download beside an episode to save it for offline viewing.';
-        const browse = document.createElement('a');
-        browse.href = '/';
-        browse.textContent = 'Browse series';
-        empty.append(hint, browse);
-      }
-      fragment.append(empty);
-    }
-    list.replaceChildren(fragment); list.setAttribute('aria-busy', 'false');
+      downloadRecords = (activeController ? await listDownloads() : await reconcileDownloads())
+      .filter(record => record.id !== activeController?.downloadId);
+    renderDownloads();
     await storageSummary();
   } finally { refreshing = false; }
 }
+
+let downloadRecords = [];
+const expandedSeries = new Set();
+function renderDownload(record) {
+  const card = document.createElement('article'); card.className = 'download-card';
+  const badge = document.createElement('span'); badge.className = 'download-badge' + (record.status === 'ready' ? ' ready' : '');
+  badge.textContent = ({ ready: 'Ready offline', downloading: 'Downloading in another tab', interrupted: 'Interrupted', canceled: 'Canceled', failed: 'Not downloaded', missing: 'Files missing' })[record.status] || 'Unavailable';
+  const title = document.createElement('h3'); title.textContent = `Episode ${record.item.episode}`;
+  const detail = document.createElement('p'); detail.textContent = `${record.item.type.toUpperCase()} · ${record.quality} · ${bytes(record.bytes || 0)}`;
+  const status = document.createElement('p'); status.textContent = record.status === 'downloading' ? `${record.completed} of ${record.total || '…'} files saved` : record.message || '';
+  const actions = document.createElement('div'); actions.className = 'download-actions';
+  if (record.status === 'ready') actions.append(button((serverHistory.find(entry => episodeMatch(entry, record.item))?.completed || record.watched) ? 'Watch again' : record.position > 1 ? 'Resume offline' : 'Watch offline', () => play(record), true));
+  else if (record.status !== 'downloading') actions.append(button('Try again', () => choose(record.item)));
+  if (record.status !== 'downloading') actions.append(button('Remove', async () => {
+    if (!confirm(`Remove Episode ${record.item.episode} from this device? You can download it again while online.`)) return;
+    if (current?.id === record.id) closePlayer();
+    await removeDownload(record.id); await refresh();
+  }));
+  card.append(badge, title, detail);
+  if (record.status !== 'ready') card.append(status);
+  card.append(actions);
+  return card;
+}
+
+function renderDownloads() {
+  const list = $('saved-downloads');
+  const fragment = document.createDocumentFragment();
+  const groups = new Map();
+  for (const record of downloadRecords) {
+    const key = String(record.item.anime);
+    if (!groups.has(key)) groups.set(key, { key, title: record.item.title, episodes: [] });
+    groups.get(key).episodes.push(record);
+  }
+  const query = $('download-search').value.trim().toLocaleLowerCase();
+  const series = [...groups.values()].filter(group =>
+    group.episodes.some(record => record.item.title.toLocaleLowerCase().includes(query)));
+  if ($('download-sort').value === 'title') series.sort((a, b) => a.title.localeCompare(b.title));
+  $('download-filters').hidden = !groups.size;
+  $('download-results').textContent = groups.size
+    ? `${series.length} of ${groups.size} series · ${downloadRecords.length} downloads`
+    : '';
+  for (const group of series) {
+    const item = document.createElement('details');
+    item.className = 'download-series';
+    item.open = expandedSeries.has(group.key);
+    const summary = document.createElement('summary');
+    const title = document.createElement('strong');
+    title.textContent = group.title;
+    const stats = document.createElement('span');
+    const ready = group.episodes.filter(record => record.status === 'ready').length;
+    const size = group.episodes.reduce((total, record) => total + (record.bytes || 0), 0);
+    stats.textContent = `${ready} of ${group.episodes.length} ready · ${bytes(size)}`;
+    summary.append(title, stats);
+    const episodes = document.createElement('div');
+    episodes.className = 'download-grid series-downloads';
+    function showEpisodes() {
+      if (episodes.hasChildNodes()) return;
+      group.episodes.sort((a, b) => Number(a.item.episode) - Number(b.item.episode) || b.created - a.created);
+      episodes.append(...group.episodes.map(renderDownload));
+    }
+    if (item.open) showEpisodes();
+    item.addEventListener('toggle', () => {
+      if (item.open) { expandedSeries.add(group.key); showEpisodes(); }
+      else expandedSeries.delete(group.key);
+    });
+    item.append(summary, episodes);
+    fragment.append(item);
+  }
+  if (!fragment.childNodes.length) {
+    const empty = document.createElement('div'); empty.className = 'download-empty';
+    const heading = document.createElement('h3');
+    heading.textContent = groups.size ? 'No matching series' : activeController ? 'Download in progress' : 'No downloads yet';
+    empty.append(heading);
+    if (!activeController && !groups.size) {
+      const hint = document.createElement('p');
+      hint.textContent = 'Choose Download beside an episode to save it for offline viewing.';
+      const browse = document.createElement('a');
+      browse.href = '/';
+      browse.textContent = 'Browse series';
+      empty.append(hint, browse);
+    }
+    fragment.append(empty);
+  }
+  list.replaceChildren(fragment); list.setAttribute('aria-busy', 'false');
+}
+
+$('download-search').addEventListener('input', renderDownloads);
+$('download-sort').addEventListener('change', renderDownloads);
 
 async function choose(item, queue = []) {
   if (activeController) throw new Error('Finish or cancel the current download first.');

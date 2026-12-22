@@ -45,8 +45,13 @@
       <p id="offline-player-error" role="alert" hidden></p>
     </section>
     <section aria-labelledby="saved-downloads-title">
-      <div class="section-heading"><h2 id="saved-downloads-title">Saved episodes</h2><button id="refresh-downloads" type="button">Refresh</button></div>
-      <div id="saved-downloads" class="download-grid" aria-busy="true"></div>
+      <div class="section-heading"><h2 id="saved-downloads-title">Downloaded series</h2><button id="refresh-downloads" type="button">Refresh</button></div>
+      <div id="download-filters" class="download-filters" hidden>
+        <label>Find a series<input id="download-search" type="search" placeholder="Search downloads"></label>
+        <label>Sort by<select id="download-sort"><option value="recent">Recently downloaded</option><option value="title">Title A–Z</option></select></label>
+      </div>
+      <p id="download-results" class="hint" role="status"></p>
+      <div id="saved-downloads" class="download-series-list" aria-busy="true"></div>
     </section>
     <section class="storage-panel panel" aria-labelledby="storage-title"><h2 id="storage-title">Device storage</h2><p id="storage-summary">Checking device storage…</p><button id="protect-downloads" type="button">Keep downloads longer</button><p id="storage-persistence" class="hint"></p></section>
     <footer><p>Downloads stay in this browser after sign-out. Safari and the home-screen app may store separate copies.</p></footer>
