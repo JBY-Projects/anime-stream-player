@@ -22,7 +22,7 @@
     <nav aria-label="Main navigation"><a href="/">Browse online</a><a href="/offline.html" aria-current="page">Downloads</a></nav>
   </header>
   <main>
-    <div class="page-heading"><div><p class="eyebrow">Your device library</p><h1>Downloads</h1><p>Save an episode now. Watch it later, even when your server is off.</p></div></div>
+    <div class="page-heading"><h1>Downloads</h1><p>Watch episodes saved on this device.</p></div>
     <p id="offline-message" class="notice" role="status" hidden></p>
     <section class="panel" id="download-choice" aria-labelledby="choice-title" hidden>
       <h2 id="choice-title">Save episode</h2><p id="choice-description"></p>
@@ -48,8 +48,8 @@
       <div class="section-heading"><h2 id="saved-downloads-title">Saved episodes</h2><button id="refresh-downloads" type="button">Refresh</button></div>
       <div id="saved-downloads" class="download-grid" aria-busy="true"></div>
     </section>
-    <section class="storage-panel" aria-label="Device storage"><p id="storage-summary">Checking device storage…</p><button id="protect-downloads" type="button">Keep downloads longer</button><p id="storage-persistence" class="hint"></p></section>
-    <footer><p>Downloads belong to this browser on this device. Safari and a home-screen installation may have separate storage. Signing out does not erase downloads; remove them before sharing your device.</p><p>Browser storage can be cleared or removed when space is low. Only a verified, complete episode is marked Ready offline.</p></footer>
+    <section class="storage-panel panel" aria-labelledby="storage-title"><h2 id="storage-title">Device storage</h2><p id="storage-summary">Checking device storage…</p><button id="protect-downloads" type="button">Keep downloads longer</button><p id="storage-persistence" class="hint"></p></section>
+    <footer><p>Downloads stay in this browser after sign-out. Safari and the home-screen app may store separate copies.</p></footer>
   </main>
 </body>
 </html>

@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#7048c7">
   <meta name="apple-mobile-web-app-title" content="Aniwatch">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/player.css?v=episode-queue">
+  <link rel="stylesheet" href="/player.css?v=episode-layout">
   <script src="/offline-register.js" defer></script>
 </head>
 <body>
@@ -153,7 +153,11 @@
           <button>Save</button>
         </form>
       </div>
-      <p class="queue-actions"><button id="queue-downloads" type="button" hidden>Download selected</button></p>
+      <div class="queue-actions" id="episode-toolbar" hidden>
+        <button id="toggle-selection" type="button" aria-pressed="false">Select episodes</button>
+        <span id="selection-count" role="status" hidden></span>
+        <button id="queue-downloads" type="button" hidden disabled>Download selected</button>
+      </div>
       <p id="episode-status" role="status"></p>
       <div id="eps"></div>
       <div id="episode-progress" aria-label="Episode watch status"></div>
@@ -533,6 +537,6 @@
     const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
   <script src="/playback-progress.js" defer></script>
-  <script src="/library.js?v=episode-queue" defer></script>
+  <script src="/library.js?v=episode-layout" defer></script>
 </body>
 </html>

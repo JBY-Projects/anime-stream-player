@@ -1,6 +1,6 @@
 import { LOCAL_PATH, MEDIA_PREFIX, byteRange } from '/offline-core.mjs';
 
-const SHELL = 'aniwatch-shell-v8';
+const SHELL = 'aniwatch-shell-v9';
 const ASSETS = ['/offline.html', '/playback-progress.js', '/offline-app.js', '/offline-store.mjs', '/offline-core.mjs', '/offline-register.js', '/offline.css', '/vendor/hls-1.7.5.min.js', '/icon.svg', '/apple-touch-icon.png', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(SHELL);

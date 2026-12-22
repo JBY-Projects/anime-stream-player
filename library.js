@@ -355,7 +355,23 @@ const downloadSelection = new Set();
 function downloadLink(episodes) {
   return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, type: document.getElementById("selType").value });
 }
+let selectingDownloads = false;
 const queueButton = document.getElementById("queue-downloads");
+const selectionToggle = document.getElementById("toggle-selection");
+const selectionCount = document.getElementById("selection-count");
+function updateEpisodeToolbar(show) {
+  document.getElementById("episode-toolbar").hidden = !show;
+  selectionToggle.textContent = selectingDownloads ? "Cancel selection" : "Select episodes";
+  selectionToggle.setAttribute("aria-pressed", String(selectingDownloads));
+  selectionCount.hidden = queueButton.hidden = !selectingDownloads;
+  selectionCount.textContent = `${downloadSelection.size} selected`;
+  queueButton.disabled = !downloadSelection.size;
+}
+selectionToggle.onclick = () => {
+  selectingDownloads = !selectingDownloads;
+  if (!selectingDownloads) downloadSelection.clear();
+  renderSeriesLibrary();
+};
 queueButton.onclick = () => location.assign(downloadLink([...downloadSelection].sort((a, b) => Number(a) - Number(b))));
 
 function paginate(items, size, key, container, render) {
@@ -439,6 +455,7 @@ function renderSeriesLibrary() {
   if (pagedAnime !== anime) {
     pagedAnime = anime;
     downloadSelection.clear();
+    selectingDownloads = false;
     listPages.episodes = 0;
   }
   const entries = (libraryState?.history || []).filter(item => item.anime === anime);
@@ -475,8 +492,7 @@ function renderSeriesLibrary() {
     primary.append(libraryButton(label, () => start.click()));
   }
 
-  queueButton.hidden = activeView !== "series" || !downloadSelection.size;
-  queueButton.textContent = `Download selected (${downloadSelection.size})`;
+  updateEpisodeToolbar(activeView === "series" && buttons.length > 0 && Boolean(libraryState));
   const progress = document.getElementById("episode-progress");
   progress.replaceChildren();
   const pagination = activeView === "series" ? paginate(buttons, 20, "episodes", progress, renderSeriesLibrary) : null;
@@ -523,11 +539,16 @@ function renderSeriesLibrary() {
       }
       if (selection.checked) downloadSelection.add(episode);
       else downloadSelection.delete(episode);
-      queueButton.hidden = !downloadSelection.size;
-      queueButton.textContent = `Download selected (${downloadSelection.size})`;
+      row.classList.toggle("is-selected", selection.checked);
+      updateEpisodeToolbar(true);
     };
-    actions.append(toggle, download, selection);
-    row.append(info, actions);
+    row.className = "episode-row";
+    row.classList.toggle("is-selected", selection.checked);
+    if (selectingDownloads) row.append(selection, info);
+    else {
+      actions.append(toggle, download);
+      row.append(info, actions);
+    }
     progress.append(row);
   }
   if (pagination) progress.append(pagination.footer);

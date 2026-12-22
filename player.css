@@ -679,8 +679,29 @@ select {
 .episode-actions { justify-content:flex-end; }
 .episode-actions a { display:grid; place-items:center; min-height:44px; padding:.4rem .65rem; color:var(--accent); border:1px solid var(--border); border-radius:.55rem; }
 .episode-actions input[type="checkbox"] { appearance:auto; -webkit-appearance:auto; width:24px; min-height:44px; margin:0 .4rem; accent-color:var(--accent); }
-.queue-actions:has(button[hidden]) { display:none; }
+
 @media (max-width:45rem) {
   #episode-progress > div:has(.episode-actions) { grid-template-columns:minmax(0,1fr); }
   .episode-actions { justify-content:flex-start; }
+}
+
+/* Episode list and batch selection */
+.queue-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem .85rem; margin-top:1rem; padding:.6rem .75rem; border:1px solid var(--border); border-radius:.7rem; background:#181425; }
+.queue-actions span { color:var(--muted); font-size:.875rem; }
+#queue-downloads { margin-inline-start:auto; }
+#queue-downloads:not(:disabled) { background:var(--accent); color:#211431; font-weight:700; }
+#episode-progress > .episode-row { align-items:center; padding:.45rem .65rem; gap:.6rem; }
+#episode-progress > .episode-row.is-selected { background:#302641; }
+#episode-progress > .episode-row:has(> input) { grid-template-columns:2.5rem minmax(0,1fr); }
+.episode-row > input[type="checkbox"] { appearance:auto; -webkit-appearance:auto; width:24px; min-height:44px; margin-inline:auto; accent-color:var(--accent); }
+.episode-actions a { text-decoration:none; background:#211a30; font-weight:650; }
+.episode-actions a:hover { border-color:var(--accent); }
+.episode-actions > button { background:transparent; color:var(--muted); }
+@media (max-width:45rem) {
+  .episode-actions { padding-bottom:.25rem; }
+  .episode-row > .series-episode-info { row-gap:0; }
+  .queue-actions button { font-size:.875rem; }
+}
+@media (max-width:25rem) {
+  #queue-downloads { width:100%; }
 }

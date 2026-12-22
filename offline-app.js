@@ -68,7 +68,17 @@ async function refresh() {
     }
     if (!fragment.childNodes.length) {
       const empty = document.createElement('div'); empty.className = 'download-empty';
-      empty.textContent = activeController ? 'Your episode will appear here when it is complete.' : 'No saved episodes yet. Open an episode online and choose Download episode.';
+      const heading = document.createElement('h3');
+      heading.textContent = activeController ? 'Download in progress' : 'No downloads yet';
+      empty.append(heading);
+      if (!activeController) {
+        const hint = document.createElement('p');
+        hint.textContent = 'Choose Download beside an episode to save it for offline viewing.';
+        const browse = document.createElement('a');
+        browse.href = '/';
+        browse.textContent = 'Browse series';
+        empty.append(hint, browse);
+      }
       fragment.append(empty);
     }
     list.replaceChildren(fragment); list.setAttribute('aria-busy', 'false');
