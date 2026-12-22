@@ -77,12 +77,38 @@ function button(text, action, primary = false) {
   return element;
 }
 
+const protectionButton = $('protect-downloads');
+let requestingProtection = false;
+
+function showStorageProtection(state, feedback = '') {
+  const labels = {
+    protected: ['Storage protected', 'Downloads are protected from automatic storage cleanup. Clearing website data still removes them.'],
+    standard: ['Standard storage', 'The browser may remove downloads when it needs space.'],
+    unavailable: ['Protection unavailable', 'This browser does not offer a way to request persistent storage.'],
+    unknown: ['Protection status unavailable', 'The browser could not report the storage protection status.'],
+  };
+  const [label, description] = labels[state];
+  const badge = $('storage-badge');
+  badge.textContent = label;
+  badge.dataset.state = state;
+  $('storage-persistence').textContent = feedback || description;
+  protectionButton.hidden = state === 'protected' || state === 'unavailable' || typeof navigator.storage?.persist !== 'function';
+}
+
 async function storageSummary(records = downloadRecords) {
+  const storage = navigator.storage;
   const total = records.reduce((sum, record) => sum + (record.bytes || 0), 0);
-  const estimate = await navigator.storage?.estimate?.().catch(() => ({})) || {};
-  $('storage-summary').textContent = `${bytes(total)} saved on this device` + (estimate.quota ? ` · about ${bytes(Math.max(0, estimate.quota - (estimate.usage || 0)))} available for this site` : '');
-  const persisted = await navigator.storage?.persisted?.().catch(() => false);
-  $('storage-persistence').textContent = persisted ? 'Persistent storage is enabled. Clearing website data still removes downloads.' : 'Storage is best effort. Your browser may remove downloads when space is low. Adding Aniwatch to your home screen may help.';
+  $('storage-used').textContent = bytes(total);
+  const estimate = await storage?.estimate?.().catch(() => null);
+  $('storage-available').textContent = estimate?.quota
+    ? `About ${bytes(Math.max(0, estimate.quota - (estimate.usage || 0)))} available to Aniwatch`
+    : 'The browser has not reported available space.';
+  if (requestingProtection) return;
+  const persisted = await storage?.persisted?.().catch(() => null);
+  if (requestingProtection) return;
+  if (persisted === true) showStorageProtection('protected');
+  else if (!storage?.persist) showStorageProtection('unavailable');
+  else showStorageProtection(persisted === false ? 'standard' : 'unknown');
 }
 
 async function refresh() {
@@ -347,9 +373,23 @@ video.addEventListener('timeupdate', () => {
 video.addEventListener('pause', () => { saveOfflineProgress(); });
 $('close-offline-player').addEventListener('click', closePlayer);
 $('refresh-downloads').addEventListener('click', () => refresh().catch(error => message(error.message)));
-$('protect-downloads').addEventListener('click', async () => {
-  try { await navigator.storage?.persist?.(); await storageSummary(); }
-  catch { message('This browser could not enable persistent storage. Downloads still use best-effort storage.'); }
+protectionButton.addEventListener('click', async () => {
+  if (requestingProtection || !navigator.storage?.persist) return;
+  requestingProtection = true;
+  protectionButton.disabled = true;
+  protectionButton.textContent = 'Requesting protection…';
+  $('storage-persistence').textContent = 'Waiting for the browser to respond.';
+  try {
+    const granted = await navigator.storage.persist();
+    if (granted) showStorageProtection('protected');
+    else showStorageProtection('standard', 'The browser did not grant protection. Your downloads are still saved on this device.');
+  } catch {
+    showStorageProtection('unknown', 'The browser could not complete the request. You can try again.');
+  } finally {
+    requestingProtection = false;
+    protectionButton.disabled = false;
+    protectionButton.textContent = 'Request storage protection';
+  }
 });
 window.addEventListener('beforeunload', event => { if (activeController) { event.preventDefault(); event.returnValue = ''; } });
 window.addEventListener('pagehide', () => { activeController?.abort(); saveOfflineProgress(); });
@@ -359,7 +399,8 @@ async function init() {
   if (!supportsDownloads()) {
     message('Offline downloads are unavailable in this browser. Use a current Safari or Chrome browser with website storage enabled.');
     $('saved-downloads').textContent = 'Local downloads cannot be accessed in this browser.';
-    $('storage-summary').textContent = 'Device storage is unavailable.';
+    $('storage-available').textContent = 'Device storage is unavailable.';
+    showStorageProtection('unavailable');
     $('refresh-downloads').disabled = true;
     $('saved-downloads').setAttribute('aria-busy', 'false'); $('protect-downloads').disabled = true; return;
   }
@@ -373,6 +414,7 @@ async function init() {
       await choose({ anime: query.get('anime'), episode, title: query.get('title'), poster: query.get('poster'), type: query.get('type'), server: query.get('server') }, queue);
       history.replaceState(null, '', '/offline.html');
     }
-  } catch (error) { message(error.message); $('saved-downloads').setAttribute('aria-busy', 'false'); $('storage-summary').textContent = 'Device storage could not be checked.'; }
+  } catch (error) { message(error.message); $('saved-downloads').setAttribute('aria-busy', 'false'); $('storage-available').textContent = 'Device storage could not be checked.';
+    showStorageProtection('unknown'); }
 }
 void init();

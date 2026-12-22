@@ -58,11 +58,15 @@ footer { border-top: 1px solid var(--border); padding-top: 1rem; font-size: .75r
 .download-empty h3 { margin:0 0 .4rem; color:#f5effa; font-size:1.15rem; }
 .download-empty p { margin:0 auto 1rem; max-width:34ch; }
 .download-empty a { display:inline-grid; place-items:center; min-height:44px; padding:.45rem .9rem; border-radius:.65rem; background:var(--accent); color:#211431; font-weight:700; text-decoration:none; }
-.storage-panel { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.45rem 1rem; }
-.storage-panel h2 { margin:0; }
-.storage-panel #storage-summary, .storage-panel .hint { grid-column:1; margin:0; }
-.storage-panel button { grid-column:2; grid-row:1 / span 2; }
-@media (max-width:40rem) { .storage-panel { grid-template-columns:minmax(0,1fr); } .storage-panel button { grid-column:1; grid-row:auto; justify-self:start; } }
+.storage-panel { display:grid; gap:.85rem; }
+.storage-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem .75rem; }
+.storage-heading h2, .storage-panel p { margin:0; }
+.storage-heading .download-badge[data-state="protected"] { background:#20392f; color:#a6e7cc; }
+.storage-usage { padding-block:.7rem; border-block:1px solid var(--border); }
+.storage-usage strong { color:#f5effa; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.storage-usage span { font-size:.875rem; }
+.storage-panel button { justify-self:start; }
+@media (max-width:30rem) { .storage-panel button { justify-self:stretch; } }
 .download-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(12rem,16rem); gap:.75rem; margin-bottom:.6rem; }
 .download-filters input { width:100%; min-height:46px; padding:.6rem .85rem; border:1px solid var(--border); border-radius:.65rem; background:#151220; color:inherit; font:inherit; font-size:16px; }
 .download-series-list { display:grid; gap:.75rem; }

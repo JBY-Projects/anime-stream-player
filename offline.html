@@ -53,7 +53,18 @@
       <p id="download-results" class="hint" role="status"></p>
       <div id="saved-downloads" class="download-series-list" aria-busy="true"></div>
     </section>
-    <section class="storage-panel panel" aria-labelledby="storage-title"><h2 id="storage-title">Device storage</h2><p id="storage-summary">Checking device storage…</p><button id="protect-downloads" type="button">Keep downloads longer</button><p id="storage-persistence" class="hint"></p></section>
+    <section class="storage-panel panel" aria-labelledby="storage-title">
+      <div class="storage-heading">
+        <h2 id="storage-title">Device storage</h2>
+        <span id="storage-badge" class="download-badge" role="status">Checking protection…</span>
+      </div>
+      <div class="storage-usage">
+        <p><strong id="storage-used">—</strong> <span>in saved episodes</span></p>
+        <p id="storage-available" class="hint">Checking browser storage…</p>
+      </div>
+      <p id="storage-persistence" class="hint" role="status"></p>
+      <button id="protect-downloads" type="button" hidden>Request storage protection</button>
+    </section>
     <footer><p>Downloads stay in this browser after sign-out. Safari and the home-screen app may store separate copies.</p></footer>
   </main>
 </body>
