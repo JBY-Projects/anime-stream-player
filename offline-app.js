@@ -6,6 +6,49 @@ let refreshing = false;
 const video = $('offline-video');
 let queuedEpisodes = [];
 let serverHistory = [];
+let seriesPosters = new Map();
+const artworkCache = 'aniwatch-download-artwork-v1';
+const artworkKey = anime => '/download-artwork/' + encodeURIComponent(anime);
+
+function posterPath(value) {
+  return typeof value === 'string' && /^\/api\/proxy\/img\?u=[A-Za-z0-9_%+=/-]+$/.test(value) ? value : '';
+}
+
+async function fillPoster(image, group) {
+  try {
+    const cache = await caches.open(artworkCache);
+    const key = artworkKey(group.key);
+    let response = await cache.match(key);
+    if (!response && navigator.onLine) {
+      let poster = group.episodes.map(record => posterPath(record.item.poster)).find(Boolean) ||
+        posterPath(seriesPosters.get(group.key));
+      if (!poster) {
+        const search = await fetch('/api/anime/search?' + new URLSearchParams({ q: group.title.slice(0, 150) }));
+        if (!search.ok) return;
+        const { results } = await search.json();
+        poster = posterPath(results?.find(result => result.href?.match(/-(\d+)(?:\?|$)/)?.[1] === group.key)?.poster);
+      }
+      if (!poster) return;
+      const source = await fetch(poster);
+      if (!source.ok || !/^image\/(?:jpeg|png|webp|avif|gif)(?:;|$)/i.test(source.headers.get('Content-Type') || '')) return;
+      const blob = await source.blob();
+      if (blob.size > 3 * 1024 * 1024) return;
+      response = new Response(blob, { headers: { 'Content-Type': blob.type } });
+      await cache.put(key, response.clone()).catch(() => {});
+    }
+    if (!response || !image.isConnected) return;
+    const blob = await response.blob();
+    if (!image.isConnected) return;
+    const url = URL.createObjectURL(blob);
+    const release = () => URL.revokeObjectURL(url);
+    image.addEventListener('load', release, { once: true });
+    image.addEventListener('error', () => { release(); image.src = '/icon.svg'; }, { once: true });
+    image.src = url;
+  } catch { /* Artwork is optional, including when running offline. */ }
+}
+
+let posterObserver;
+
 attachEpisodeControls(video, {
   completed: () => { if (current) { current.watched = true; saveOfflineProgress(); } },
   next: () => offlineNext ? () => play(offlineNext).catch(error => message(error.message)) : null,
@@ -14,7 +57,11 @@ let offlineNext;
 const episodeMatch = (entry, item) => entry.anime === item.anime && entry.episode === item.episode;
 async function syncProgress() {
   const library = await reconcilePlaybackProgress();
-  if (library) serverHistory = library.history;
+  if (library) {
+    serverHistory = library.history;
+    seriesPosters = new Map([...library.saved, ...library.history]
+      .filter(entry => posterPath(entry.poster)).map(entry => [String(entry.anime), entry.poster]));
+  }
 }
 function saveOfflineProgress() {
   const record = current;
@@ -74,6 +121,8 @@ function renderDownload(record) {
 
 function renderDownloads() {
   const list = $('saved-downloads');
+  posterObserver?.disconnect();
+  const artwork = [];
   const fragment = document.createDocumentFragment();
   const groups = new Map();
   for (const record of downloadRecords) {
@@ -100,7 +149,23 @@ function renderDownloads() {
     const ready = group.episodes.filter(record => record.status === 'ready').length;
     const size = group.episodes.reduce((total, record) => total + (record.bytes || 0), 0);
     stats.textContent = `${ready} of ${group.episodes.length} ready · ${bytes(size)}`;
-    summary.append(title, stats);
+    const header = document.createElement('div');
+    header.className = 'series-card-header';
+    const image = document.createElement('img');
+    image.className = 'series-poster';
+    image.src = '/icon.svg';
+    image.alt = '';
+    image.width = 64;
+    image.height = 96;
+    const copy = document.createElement('div');
+    copy.className = 'series-card-copy';
+    copy.append(title, stats);
+    const chevron = document.createElement('span');
+    chevron.className = 'series-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    header.append(image, copy, chevron);
+    summary.append(header);
+    artwork.push({ image, group });
     const episodes = document.createElement('div');
     episodes.className = 'download-grid series-downloads';
     function showEpisodes() {
@@ -132,6 +197,21 @@ function renderDownloads() {
     fragment.append(empty);
   }
   list.replaceChildren(fragment); list.setAttribute('aria-busy', 'false');
+  if ('IntersectionObserver' in window) {
+    const visibleGroups = new Map(artwork.map(({ image, group }) => [image, group]));
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const image = entry.target;
+        observer.unobserve(image);
+        void fillPoster(image, visibleGroups.get(image));
+      }
+    });
+    posterObserver = observer;
+    for (const { image } of artwork) observer.observe(image);
+  } else {
+    for (const { image, group } of artwork) void fillPoster(image, group);
+  }
 }
 
 $('download-search').addEventListener('input', renderDownloads);
@@ -141,7 +221,7 @@ async function choose(item, queue = []) {
   if (activeController) throw new Error('Finish or cancel the current download first.');
   resolveController?.abort(); resolveController = new AbortController();
   const controller = resolveController;
-  candidate = { anime: String(item.anime), episode: String(item.episode), title: String(item.title || 'Episode').slice(0, 300), type: item.type === 'dub' ? 'dub' : 'sub', server: String(item.server || '').slice(0, 80) };
+  candidate = { anime: String(item.anime), episode: String(item.episode), title: String(item.title || 'Episode').slice(0, 300), poster: posterPath(item.poster), type: item.type === 'dub' ? 'dub' : 'sub', server: String(item.server || '').slice(0, 80) };
   queuedEpisodes = queue;
   plan = null; $('download-choice').hidden = false; $('start-download').disabled = true;
   $('retry-source').hidden = true;
@@ -183,6 +263,7 @@ $('download-form').addEventListener('submit', async event => {
     const quality = selectedPlan.variants[Number($('download-quality').value)].label;
     const subtitle = selectedPlan.subtitles[Number($('download-subtitle').value)]?.label;
     const episodes = [item.episode, ...queuedEpisodes];
+    void fillPoster(new Image(), { key: item.anime, title: item.title, episodes: [{ item }] });
     const failures = [];
     let saved = 0;
     for (const [index, episode] of episodes.entries()) {
@@ -289,7 +370,7 @@ async function init() {
     const query = new URLSearchParams(location.search);
     if (query.has('anime') && query.has('episode')) {
       const [episode, ...queue] = [...new Set(query.get('episode').split(','))].slice(0, 30);
-      await choose({ anime: query.get('anime'), episode, title: query.get('title'), type: query.get('type'), server: query.get('server') }, queue);
+      await choose({ anime: query.get('anime'), episode, title: query.get('title'), poster: query.get('poster'), type: query.get('type'), server: query.get('server') }, queue);
       history.replaceState(null, '', '/offline.html');
     }
   } catch (error) { message(error.message); $('saved-downloads').setAttribute('aria-busy', 'false'); $('storage-summary').textContent = 'Device storage could not be checked.'; }

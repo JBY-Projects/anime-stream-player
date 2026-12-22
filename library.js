@@ -353,7 +353,7 @@ const listPages = { episodes: 0, saved: 0, history: 0 };
 let pagedAnime = null;
 const downloadSelection = new Set();
 function downloadLink(episodes) {
-  return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, type: document.getElementById("selType").value });
+  return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, poster: libraryPoster(history.state?.item || { anime: String(currentAnimeId) }), type: document.getElementById("selType").value });
 }
 const episodeIconPaths = {
   watched: "M5 12l4 4L19 6",

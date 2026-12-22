@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#7048c7">
   <meta name="apple-mobile-web-app-title" content="Aniwatch">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/player.css?v=episode-icons">
+  <link rel="stylesheet" href="/player.css?v=download-posters">
   <script src="/offline-register.js" defer></script>
 </head>
 <body>
@@ -434,7 +434,7 @@
 
       const params = new URLSearchParams({ ep: String(ep), type });
       if (server) params.set("server", server);
-      const downloadQuery = new URLSearchParams({ anime: String(animeId), episode: String(ep), title: currentTitle, type });
+      const downloadQuery = new URLSearchParams({ anime: String(animeId), episode: String(ep), title: currentTitle, poster: libraryPoster(history.state?.item || { anime: String(animeId) }), type });
       if (server) downloadQuery.set("server", server);
       document.getElementById("download-episode").href = "/offline.html?" + downloadQuery;
 
@@ -537,6 +537,6 @@
     const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
   <script src="/playback-progress.js" defer></script>
-  <script src="/library.js?v=episode-icons" defer></script>
+  <script src="/library.js?v=download-posters" defer></script>
 </body>
 </html>

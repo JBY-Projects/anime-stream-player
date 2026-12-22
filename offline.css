@@ -75,3 +75,30 @@ footer { border-top: 1px solid var(--border); padding-top: 1rem; font-size: .75r
 .series-downloads .download-card { background:#151220; }
 #download-results:empty { display:none; }
 @media (max-width:36rem) { .download-filters { grid-template-columns:minmax(0,1fr); } }
+/* Series cards keep artwork, title and download status aligned in Safari. */
+.download-series summary {
+  display:block; list-style:none; min-height:0; padding:0; border-radius:inherit;
+}
+.download-series summary::-webkit-details-marker { display:none; }
+.series-card-header {
+  display:grid; grid-template-columns:4rem minmax(0,1fr) 1rem;
+  align-items:center; gap:1rem; padding:.85rem;
+}
+.series-card-header:hover { background:#ffffff05; }
+.series-poster { display:block; width:100%; height:auto; aspect-ratio:2 / 3; object-fit:cover; border-radius:.55rem; background:#282036; }
+.series-poster[src="/icon.svg"] { object-fit:contain; padding:.65rem; }
+.series-card-copy { min-width:0; }
+.download-series summary .series-card-copy strong { display:block; margin:0; font-size:1.03rem; line-height:1.35; overflow-wrap:anywhere; }
+.download-series summary .series-card-copy span { margin:.32rem 0 0; color:var(--muted); }
+.download-series summary .series-chevron { width:.52rem; height:.52rem; margin:0; border-right:2px solid var(--accent); border-bottom:2px solid var(--accent); transform:rotate(45deg); }
+.download-series[open] summary .series-chevron { transform:rotate(225deg); }
+.download-filters input[type="search"] {
+  -webkit-appearance:none; appearance:none; box-sizing:border-box;
+  display:block; margin:0; min-width:0; height:46px; font-size:16px; line-height:1.25;
+}
+.download-filters label, .download-filters select { min-width:0; }
+.download-filters select { font-size:16px; }
+@media (max-width:30rem) {
+  .series-card-header { grid-template-columns:3.5rem minmax(0,1fr) .75rem; gap:.7rem; padding:.7rem; }
+  .download-filters { gap:.7rem; }
+}
