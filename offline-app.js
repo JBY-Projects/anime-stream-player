@@ -409,7 +409,15 @@ async function init() {
     void syncProgress().then(refresh);
     await refresh();
     const query = new URLSearchParams(location.search);
-    if (query.has('anime') && query.has('episode')) {
+    if (query.has('play')) {
+      const record = downloadRecords.find(item => item.id === query.get('play') && item.status === 'ready');
+      history.replaceState(null, '', '/offline.html');
+      if (record) {
+        await play(record).catch(error => message(error.message));
+      } else {
+        message('That episode is no longer ready offline on this device.');
+      }
+    } else if (query.has('anime') && query.has('episode')) {
       const [episode, ...queue] = [...new Set(query.get('episode').split(','))].slice(0, 30);
       await choose({ anime: query.get('anime'), episode, title: query.get('title'), poster: query.get('poster'), type: query.get('type'), server: query.get('server') }, queue);
       history.replaceState(null, '', '/offline.html');

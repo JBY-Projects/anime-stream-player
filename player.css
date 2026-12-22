@@ -721,3 +721,10 @@ select {
   #episode-progress > .episode-row:has(.episode-actions) { grid-template-columns:minmax(0,1fr) auto; }
   .episode-actions { padding-bottom:0; flex-wrap:nowrap; }
 }
+.episode-metadata { display:flex; align-items:flex-start; flex-direction:column; gap:.25rem; min-width:0; }
+#episode-progress .episode-offline-badge { display:inline-block; padding:.1rem .45rem; border-radius:.4rem; background:#20392f; color:#b2efcf; font-size:.75rem; line-height:1.35; }
+#episode-progress .episode-offline-action { background:#20392f; border-color:#355648; color:#b2efcf; }
+#episode-progress .episode-row > input:disabled { opacity:.6; }
+@media (max-width:45rem) {
+  .episode-metadata { flex-direction:row; align-items:center; column-gap:.5rem; flex-wrap:wrap; }
+}

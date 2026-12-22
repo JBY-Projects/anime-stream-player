@@ -351,12 +351,46 @@ function renderContinueWatching() {
 
 const listPages = { episodes: 0, saved: 0, history: 0 };
 let pagedAnime = null;
+let seriesDownloads = new Map();
+let checkedDownloadAnime;
+let downloadCheck = 0;
+
+async function refreshSeriesDownloads(anime) {
+  const check = ++downloadCheck;
+  const ready = new Map();
+  try {
+    const { listDownloads, verifyDownload } = await import('/offline-store.mjs');
+    for (const record of await listDownloads()) {
+      if (check !== downloadCheck) return;
+      if (String(record.item.anime) !== anime || record.status !== 'ready') continue;
+      const episode = String(record.item.episode);
+      if (!ready.has(episode) && await verifyDownload(record)) ready.set(episode, record.id);
+    }
+  } catch { /* Online episode actions still work when local storage is unavailable. */ }
+  if (check !== downloadCheck || activeView !== 'series' || String(currentAnimeId) !== anime) return;
+  const changed = ready.size !== seriesDownloads.size ||
+    [...ready].some(([episode, id]) => seriesDownloads.get(episode) !== id);
+  seriesDownloads = ready;
+  if (changed) {
+    for (const episode of ready.keys()) downloadSelection.delete(episode);
+    renderSeriesLibrary();
+  }
+}
+
+function refreshVisibleDownloads() {
+  if (activeView === 'series' && currentAnimeId) void refreshSeriesDownloads(String(currentAnimeId));
+}
+window.addEventListener('pageshow', refreshVisibleDownloads);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshVisibleDownloads();
+});
 const downloadSelection = new Set();
 function downloadLink(episodes) {
   return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, poster: libraryPoster(history.state?.item || { anime: String(currentAnimeId) }), type: document.getElementById("selType").value });
 }
 const episodeIconPaths = {
   watched: "M5 12l4 4L19 6",
+  offline: "M8 5v14l11-7z",
   unwatched: "M3 12a9 9 0 1 1 9 9M3 12V6m0 6h6",
   download: "M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4",
   select: "M9 6h11M9 12h11M9 18h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2",
@@ -474,6 +508,11 @@ function renderSeriesLibrary() {
   if (!["series", "watch"].includes(activeView)) return;
   const anime = String(currentAnimeId || "");
   const title = currentTitle;
+  if (activeView === "series" && checkedDownloadAnime !== anime) {
+    checkedDownloadAnime = anime;
+    seriesDownloads = new Map();
+    void refreshSeriesDownloads(anime);
+  }
   if (pagedAnime !== anime) {
     pagedAnime = anime;
     downloadSelection.clear();
@@ -542,16 +581,29 @@ function renderSeriesLibrary() {
     setEpisodeIcon(toggle, entry?.completed ? "unwatched" : "watched", toggle.textContent + " · Episode " + episode);
     const info = document.createElement("div");
     info.className = "series-episode-info";
-    info.append(play, status);
+    const metadata = document.createElement("div");
+    metadata.className = "episode-metadata";
+    metadata.append(status);
+    const savedId = seriesDownloads.get(episode);
+    if (savedId) {
+      const badge = document.createElement("span");
+      badge.className = "episode-offline-badge";
+      badge.textContent = "Ready offline";
+      metadata.append(badge);
+    }
+    info.append(play, metadata);
     const actions = document.createElement("div");
     actions.className = "episode-actions";
     const download = document.createElement("a");
-    download.href = downloadLink([episode]);
-    setEpisodeIcon(download, "download", `Download episode ${episode}`);
+    download.href = savedId ? "/offline.html?" + new URLSearchParams({ play: savedId }) : downloadLink([episode]);
+    setEpisodeIcon(download, savedId ? "offline" : "download",
+      savedId ? `Watch episode ${episode} offline` : `Download episode ${episode}`);
+    download.classList.toggle("episode-offline-action", Boolean(savedId));
     const selection = document.createElement("input");
     selection.type = "checkbox";
-    selection.checked = downloadSelection.has(episode);
-    selection.setAttribute("aria-label", `Select episode ${episode} for download`);
+    selection.checked = Boolean(savedId) || downloadSelection.has(episode);
+    selection.disabled = Boolean(savedId);
+    selection.setAttribute("aria-label", savedId ? `Episode ${episode} is already downloaded` : `Select episode ${episode} for download`);
     selection.onchange = () => {
       if (selection.checked && downloadSelection.size >= 30) {
         selection.checked = false;
@@ -564,7 +616,7 @@ function renderSeriesLibrary() {
       updateEpisodeToolbar(true);
     };
     row.className = "episode-row";
-    row.classList.toggle("is-selected", selection.checked);
+    row.classList.toggle("is-selected", !savedId && selection.checked);
     if (selectingDownloads) row.append(selection, info);
     else {
       actions.append(toggle, download);
