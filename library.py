@@ -107,7 +107,7 @@ def install_library(app):
     def player():
         return send_from_directory(app.root_path, "player.html")
 
-    @app.get('/<any("player.css","library.js","icon.svg","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","offline.html","offline.css","offline-app.js","offline-core.mjs","offline-store.mjs","offline-register.js","offline-sw.js"):asset>')
+    @app.get('/<any("player.css","library.js","icon.svg","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","offline.html","offline.css","offline-app.js","offline-core.mjs","offline-store.mjs","offline-register.js","offline-sw.js","playback-progress.js"):asset>')
     @app.get('/vendor/<any("hls-1.7.5.min.js","hls-LICENSE.txt"):asset>')
     def player_asset(asset):
         directory = Path(app.root_path) / "vendor" if request.path.startswith("/vendor/") else app.root_path
@@ -182,12 +182,19 @@ def install_library(app):
                 position = data.get("position")
                 if type(position) not in (int, float) or not 0 <= position <= 86400 or not math.isfinite(position):
                     abort(400)
+                now = time.time()
+                updated = data.get("playedAt", now)
+                if type(updated) not in (int, float) or not math.isfinite(updated) or updated <= 0:
+                    abort(400)
+                updated = min(updated, now)
                 db.execute(
                     """INSERT INTO history VALUES (?, ?, ?, ?, ?, ?)
                     ON CONFLICT(anime, episode) DO UPDATE SET
-                        title=excluded.title, position=excluded.position,
-                        completed=MAX(history.completed, excluded.completed), updated=excluded.updated""",
-                    (anime, episode, text(data, "title", 300), position, data.get("completed") is True, time.time()),
+                        title=CASE WHEN excluded.updated >= history.updated THEN excluded.title ELSE history.title END,
+                        position=CASE WHEN MAX(history.completed, excluded.completed) THEN 0
+                                      WHEN excluded.updated >= history.updated THEN excluded.position ELSE history.position END,
+                        completed=MAX(history.completed, excluded.completed), updated=MAX(history.updated, excluded.updated)""",
+                    (anime, episode, text(data, "title", 300), 0 if data.get("completed") is True else position, data.get("completed") is True, updated),
                 )
             else:
                 abort(404)

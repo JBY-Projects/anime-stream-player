@@ -6,7 +6,7 @@ from flask import Flask, jsonify, request, send_from_directory, Response
 ROOT = Path(__file__).resolve().parent.parent
 MEDIA = ROOT / 'instance' / 'offline-fixtures'
 app = Flask(__name__)
-PUBLIC = {'offline.html', 'offline.css', 'offline-app.js', 'offline-core.mjs', 'offline-store.mjs', 'offline-sw.js', 'offline-register.js', 'icon.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'vendor/hls-1.7.5.min.js'}
+PUBLIC = {'offline.html', 'offline.css', 'offline-app.js', 'offline-core.mjs', 'offline-store.mjs', 'offline-sw.js', 'offline-register.js', 'playback-progress.js', 'icon.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'vendor/hls-1.7.5.min.js'}
 
 @app.get('/api/anime/<anime>/stream')
 def stream(anime):

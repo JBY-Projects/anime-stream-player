@@ -674,3 +674,13 @@ select {
 .offline-login-link { text-align: center; margin: 1.25rem 0 0; }
 .offline-login-link a { display: inline-block; padding: .5rem; color: var(--accent); font-size: .875rem; }
 @media (max-width: 45rem) { .brand nav button, .brand nav .downloads-link { font-size: .8125rem; padding-inline: .2rem; } .offline-tools { align-items: stretch; flex-direction: column; } }
+.episode-playback-actions, .episode-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.episode-playback-actions { padding:.65rem 1rem; }
+.episode-actions { justify-content:flex-end; }
+.episode-actions a { display:grid; place-items:center; min-height:44px; padding:.4rem .65rem; color:var(--accent); border:1px solid var(--border); border-radius:.55rem; }
+.episode-actions input[type="checkbox"] { appearance:auto; -webkit-appearance:auto; width:24px; min-height:44px; margin:0 .4rem; accent-color:var(--accent); }
+.queue-actions:has(button[hidden]) { display:none; }
+@media (max-width:45rem) {
+  #episode-progress > div:has(.episode-actions) { grid-template-columns:minmax(0,1fr); }
+  .episode-actions { justify-content:flex-start; }
+}

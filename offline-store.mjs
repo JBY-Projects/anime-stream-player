@@ -122,7 +122,7 @@ export async function resolveDownload(item, signal) {
   if (!response.ok || !data.manifest) throw new Error('This episode is not available for downloading right now.');
   const root = proxyUrl(data.manifest, location.origin);
   const master = parseMaster(await fetchPlaylist(root, signal), root);
-  return { ...master, subtitles: (data.subtitles || []).map(track => ({ label: String(track.label || 'Subtitles'), lang: String(track.lang || 'en'), url: proxyUrl(track.proxy, location.origin) })) };
+  return { ...master, markers: data.markers, subtitles: (data.subtitles || []).map(track => ({ label: String(track.label || 'Subtitles'), lang: String(track.lang || 'en'), url: proxyUrl(track.proxy, location.origin) })) };
 }
 
 export async function saveDownload(item, plan, selection, onProgress, signal) {
@@ -133,7 +133,7 @@ export async function saveDownload(item, plan, selection, onProgress, signal) {
     const id = crypto.randomUUID(), root = `${LOCAL_PATH}${id}`;
     const variant = plan.variants[selection.quality];
     if (!variant) throw new Error('Choose a download quality.');
-    const record = { id, item, quality: variant.label, status: 'downloading', bytes: 0, completed: 0, total: 0, created: Date.now(), required: [], position: 0 };
+    const record = { id, item, quality: variant.label, markers: plan.markers, status: 'downloading', bytes: 0, completed: 0, total: 0, created: Date.now(), required: [], position: 0 };
     const cache = await caches.open(MEDIA_PREFIX + id);
     await putMeta(cache, record);
     onProgress({ ...record });
@@ -191,12 +191,23 @@ export async function saveDownload(item, plan, selection, onProgress, signal) {
   });
 }
 
-export async function savePosition(record, position) {
-  const cache = await caches.open(MEDIA_PREFIX + record.id);
-  const response = await cache.match(metaPath(record.id));
-  if (!response) return;
-  const current = await response.json();
-  if (current.status !== 'ready') return;
-  current.position = position;
-  await putMeta(cache, current);
+export async function savePosition(record, position, completed = false) {
+  const watched = Boolean(record.watched || completed);
+  const playedAt = Date.now() / 1000;
+  const nextPosition = watched ? 0 : position;
+  rememberOfflineProgress({
+    anime: record.item.anime, episode: record.item.episode, title: record.item.title,
+    position: nextPosition, completed: watched, playedAt,
+  });
+  await navigator.locks.request("aniwatch-position:" + record.id, async () => {
+    const cache = await caches.open(MEDIA_PREFIX + record.id);
+    const response = await cache.match(metaPath(record.id));
+    if (!response) return;
+    const current = await response.json();
+    if (current.status !== 'ready') return;
+    current.watched = Boolean(current.watched || watched);
+    current.position = current.watched ? 0 : nextPosition;
+    current.playedAt = playedAt;
+    await putMeta(cache, current);
+  });
 }

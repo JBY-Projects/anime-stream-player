@@ -4,6 +4,23 @@ const $ = id => document.getElementById(id);
 let candidate, plan, activeController, resolveController, current, hls, progressTime = 0;
 let refreshing = false;
 const video = $('offline-video');
+let queuedEpisodes = [];
+let serverHistory = [];
+attachEpisodeControls(video, {
+  completed: () => { if (current) { current.watched = true; saveOfflineProgress(); } },
+  next: () => offlineNext ? () => play(offlineNext).catch(error => message(error.message)) : null,
+});
+let offlineNext;
+const episodeMatch = (entry, item) => entry.anime === item.anime && entry.episode === item.episode;
+async function syncProgress() {
+  const library = await reconcilePlaybackProgress();
+  if (library) serverHistory = library.history;
+}
+function saveOfflineProgress() {
+  const record = current;
+  if (!record || !Number.isFinite(video.currentTime) || (!record.watched && video.currentTime < 1)) return;
+  void savePosition(record, video.currentTime, record.watched).then(syncProgress).catch(() => {});
+}
 const bytes = size => size >= 1024 ** 3 ? `${(size / 1024 ** 3).toFixed(2)} GB` : `${(size / 1024 ** 2).toFixed(1)} MB`;
 function message(text) { $('offline-message').hidden = !text; $('offline-message').textContent = text; }
 function button(text, action, primary = false) {
@@ -38,7 +55,7 @@ async function refresh() {
       const detail = document.createElement('p'); detail.textContent = `Episode ${record.item.episode} · ${record.item.type.toUpperCase()} · ${record.quality} · ${bytes(record.bytes || 0)}`;
       const status = document.createElement('p'); status.textContent = record.status === 'downloading' ? `${record.completed} of ${record.total || '…'} files saved` : record.message || '';
       const actions = document.createElement('div'); actions.className = 'download-actions';
-      if (record.status === 'ready') actions.append(button(record.position > 1 ? 'Resume offline' : 'Watch offline', () => play(record), true));
+      if (record.status === 'ready') actions.append(button((serverHistory.find(entry => episodeMatch(entry, record.item))?.completed || record.watched) ? 'Watch again' : record.position > 1 ? 'Resume offline' : 'Watch offline', () => play(record), true));
       else if (record.status !== 'downloading') actions.append(button('Try again', () => choose(record.item)));
       if (record.status !== 'downloading') actions.append(button('Remove', async () => {
         if (!confirm(`Remove Episode ${record.item.episode} from this device? You can download it again while online.`)) return;
@@ -59,11 +76,12 @@ async function refresh() {
   } finally { refreshing = false; }
 }
 
-async function choose(item) {
+async function choose(item, queue = []) {
   if (activeController) throw new Error('Finish or cancel the current download first.');
   resolveController?.abort(); resolveController = new AbortController();
   const controller = resolveController;
   candidate = { anime: String(item.anime), episode: String(item.episode), title: String(item.title || 'Episode').slice(0, 300), type: item.type === 'dub' ? 'dub' : 'sub', server: String(item.server || '').slice(0, 80) };
+  queuedEpisodes = queue;
   plan = null; $('download-choice').hidden = false; $('start-download').disabled = true;
   $('retry-source').hidden = true;
   $('choice-description').textContent = `${candidate.title} · Episode ${candidate.episode} · finding available quality…`;
@@ -80,6 +98,8 @@ async function choose(item) {
     const english = plan.subtitles.findIndex(track => /^en(?:g|[-_]|$)/i.test(track.lang) || /english/i.test(track.label));
     if (english >= 0 && candidate.type === 'sub') $('download-subtitle').value = String(english);
     $('choice-description').textContent = `${candidate.title} · Episode ${candidate.episode} · ${candidate.type.toUpperCase()}`;
+    if (queuedEpisodes.length) $('choice-description').textContent += ' · Queue: ' + [candidate.episode, ...queuedEpisodes].join(', ');
+    $('start-download').textContent = queuedEpisodes.length ? `Download ${queuedEpisodes.length + 1} episodes` : 'Download to this device';
     $('start-download').disabled = false; message('');
   } catch (error) {
     if (controller.signal.aborted) return;
@@ -99,12 +119,35 @@ $('download-form').addEventListener('submit', async event => {
   $('download-progress-text').textContent = 'Preparing episode…'; $('download-meter').value = 0;
   $('cancel-download').disabled = false; message('');
   try {
-    await saveDownload(item, selectedPlan, { quality: Number($('download-quality').value), subtitle: Number($('download-subtitle').value) }, record => {
-      controller.downloadId = record.id;
-      $('download-meter').value = record.total ? record.completed / record.total * 100 : 0;
-      $('download-progress-text').textContent = record.status === 'ready' ? 'Verified and ready offline.' : record.status === 'downloading' ? `${record.completed} of ${record.total || '…'} files · ${bytes(record.bytes)} saved` : record.message;
-    }, controller.signal);
-    message('Episode saved on this device. You can watch it without internet or your server.');
+    const quality = selectedPlan.variants[Number($('download-quality').value)].label;
+    const subtitle = selectedPlan.subtitles[Number($('download-subtitle').value)]?.label;
+    const episodes = [item.episode, ...queuedEpisodes];
+    const failures = [];
+    let saved = 0;
+    for (const [index, episode] of episodes.entries()) {
+      if (controller.signal.aborted) break;
+      const entry = { ...item, episode };
+      $('progress-title').textContent = `Episode ${episode} · ${index + 1} of ${episodes.length}`;
+      $('download-meter').value = 0;
+      $('download-progress-text').textContent = 'Preparing episode…';
+      try {
+        const episodePlan = index ? await resolveDownload(entry, controller.signal) : selectedPlan;
+        const qualityIndex = episodePlan.variants.findIndex(variant => variant.label === quality);
+        const subtitleIndex = subtitle ? episodePlan.subtitles.findIndex(track => track.label === subtitle) : -1;
+        if (qualityIndex < 0 || (subtitle && subtitleIndex < 0)) throw new Error('Selected quality or subtitles unavailable.');
+        await saveDownload(entry, episodePlan, { quality: qualityIndex, subtitle: subtitleIndex }, record => {
+          controller.downloadId = record.id;
+          $('download-meter').value = record.total ? record.completed / record.total * 100 : 0;
+          $('download-progress-text').textContent = record.status === 'downloading'
+            ? `${record.completed} of ${record.total || '…'} files · ${bytes(record.bytes)} saved`
+            : record.message;
+        }, controller.signal);
+        saved++;
+      } catch (error) {
+        if (!controller.signal.aborted) failures.push(`Episode ${episode}: ${error.message}`);
+      }
+    }
+    message([`${saved} of ${episodes.length} episodes ready offline.`, controller.signal.aborted ? 'Queue canceled.' : '', ...failures].filter(Boolean).join(' '));
     $('download-choice').hidden = true;
   } catch (error) { message(controller.signal.aborted ? 'Download canceled. No partial media was kept.' : error.name === 'QuotaExceededError' ? 'Storage is full. Remove a download or choose a lower quality.' : error.message); }
   finally {
@@ -114,10 +157,10 @@ $('download-form').addEventListener('submit', async event => {
   }
 });
 $('cancel-download').addEventListener('click', () => { activeController?.abort(); $('cancel-download').disabled = true; });
-$('retry-source').addEventListener('click', () => { if (candidate) void choose(candidate); });
+$('retry-source').addEventListener('click', () => { if (candidate) void choose(candidate, queuedEpisodes); });
 
 function closePlayer() {
-  if (current && Number.isFinite(video.currentTime)) void savePosition(current, video.currentTime).catch(() => {});
+  saveOfflineProgress();
   current = null; hls?.destroy(); hls = null; video.onloadedmetadata = null;
   video.pause(); video.removeAttribute('src'); video.querySelectorAll('track').forEach(track => track.remove()); video.load();
   $('offline-player-section').hidden = true;
@@ -126,7 +169,15 @@ function closePlayer() {
 async function play(record) {
   await prepareOffline();
   if (!await verifyDownload(record)) { await refresh(); throw new Error('Some download files are missing. Download this episode again.'); }
-  closePlayer(); current = record;
+  closePlayer();
+  const entry = serverHistory.find(entry => episodeMatch(entry, record.item));
+  if (entry?.completed || entry?.updated > (record.playedAt || 0)) {
+    record = { ...record, position: entry.completed ? 0 : entry.position, watched: Boolean(entry.completed || record.watched) };
+  }
+  current = record;
+  offlineNext = (await listDownloads()).filter(other => other.status === 'ready' && other.item.anime === record.item.anime &&
+    Number(other.item.episode) > Number(record.item.episode)).sort((a, b) => Number(a.item.episode) - Number(b.item.episode))[0];
+  video.episodeControls.setMarkers(record.markers);
   $('offline-player-section').hidden = false; $('offline-player-error').hidden = true;
   $('offline-player-title').textContent = `${record.item.title} · Episode ${record.item.episode}`;
   video.onloadedmetadata = () => { if (current?.id === record.id && record.position > 1 && record.position < video.duration) video.currentTime = record.position; };
@@ -149,9 +200,9 @@ async function play(record) {
 function playerError(text) { $('offline-player-error').textContent = text; $('offline-player-error').hidden = false; }
 video.addEventListener('error', () => { if (current && video.error) playerError('This downloaded episode could not play. It may be incomplete or use an unsupported codec.'); });
 video.addEventListener('timeupdate', () => {
-  if (current && Date.now() - progressTime > 5000) { progressTime = Date.now(); void savePosition(current, video.currentTime).catch(() => {}); }
+  if (current && Date.now() - progressTime > 5000) { progressTime = Date.now(); saveOfflineProgress(); }
 });
-video.addEventListener('pause', () => { if (current) void savePosition(current, video.currentTime).catch(() => {}); });
+video.addEventListener('pause', () => { saveOfflineProgress(); });
 $('close-offline-player').addEventListener('click', closePlayer);
 $('refresh-downloads').addEventListener('click', () => refresh().catch(error => message(error.message)));
 $('protect-downloads').addEventListener('click', async () => {
@@ -159,8 +210,8 @@ $('protect-downloads').addEventListener('click', async () => {
   catch { message('This browser could not enable persistent storage. Downloads still use best-effort storage.'); }
 });
 window.addEventListener('beforeunload', event => { if (activeController) { event.preventDefault(); event.returnValue = ''; } });
-window.addEventListener('pagehide', () => { activeController?.abort(); if (current) void savePosition(current, video.currentTime).catch(() => {}); });
-window.addEventListener('online', () => message('Connection restored. You can prepare a new download.'));
+window.addEventListener('pagehide', () => { activeController?.abort(); saveOfflineProgress(); });
+window.addEventListener('online', () => { void syncProgress().then(refresh); });
 
 async function init() {
   if (!supportsDownloads()) {
@@ -172,10 +223,12 @@ async function init() {
   }
   try {
     await prepareOffline();
+    void syncProgress().then(refresh);
     await refresh();
     const query = new URLSearchParams(location.search);
     if (query.has('anime') && query.has('episode')) {
-      await choose({ anime: query.get('anime'), episode: query.get('episode'), title: query.get('title'), type: query.get('type'), server: query.get('server') });
+      const [episode, ...queue] = [...new Set(query.get('episode').split(','))].slice(0, 30);
+      await choose({ anime: query.get('anime'), episode, title: query.get('title'), type: query.get('type'), server: query.get('server') }, queue);
       history.replaceState(null, '', '/offline.html');
     }
   } catch (error) { message(error.message); $('saved-downloads').setAttribute('aria-busy', 'false'); $('storage-summary').textContent = 'Device storage could not be checked.'; }

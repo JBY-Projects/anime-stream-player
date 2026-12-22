@@ -299,6 +299,7 @@ def resolve_stream(embed_url):
         "m3u8": m3u8,
         "edges": edges,
         "referer": embed_url,
+        "markers": {kind: obj.get(kind) for kind in ("intro", "outro") if isinstance(obj.get(kind), dict)},
         "subtitles": obj.get("subtitles") or [],
     }
     cset(key, payload, ttl=600)
@@ -527,6 +528,7 @@ def api_stream(anime_id):
         "m3u8_raw": res["m3u8"],
         "edges": res["edges"],
         "manifest": manifest_proxy,
+        "markers": res.get("markers", {}),
         "qualities": qualities,
         "subtitles": subs_out,
         "servers": [

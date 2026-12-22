@@ -55,7 +55,7 @@ List or history. Installation alone does not download episodes.
 
 ## Offline episodes
 
-Open an episode online and select **Download episode**. Downloads opens on
+Select **Download** on an episode row without opening playback. For a queue, select up to 30 episode checkboxes and choose **Download selected**. Each episode uses the chosen quality and subtitles when available. Unavailable episodes are reported and the queue continues. Downloads opens on
 this same browser/device with quality and subtitle selection. Keep that page
 open and the device awake until it reports **Ready offline**. Only one active
 download is allowed across tabs. Cancellation removes partial media; closing
@@ -66,8 +66,7 @@ Storage. A service worker serves only those local media URLs and the public
 offline viewer, including byte-range requests needed by media playback.
 Normal authenticated pages and API responses are never cached by it. When
 the server cannot be reached, opening the app root falls back to Downloads.
-Saved episodes play without a server session, internet, or Tailscale. Local
-resume progress stays on that device and does not sync into server History.
+Saved episodes play without a server session, internet, or Tailscale. Playback position and completion sync to History when the server is reachable and you are signed in. The latest position wins and a completed episode stays watched. Video files stay in the browser where they were saved. Skip Intro and Skip Outro appear when the source supplies valid timings. Mark Watched is available without timing metadata.
 
 This first version supports completed, unencrypted HLS playlists, TS or
 fMP4 initialization/media segments, a default separate audio rendition, and

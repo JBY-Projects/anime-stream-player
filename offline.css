@@ -50,3 +50,4 @@ progress::-webkit-progress-value { background: var(--accent); }
 .storage-panel p { margin-bottom: .6rem; }
 footer { border-top: 1px solid var(--border); padding-top: 1rem; font-size: .75rem; line-height: 1.7; }
 @media (max-width: 40rem) { .offline-header { flex-wrap: wrap; padding: .85rem 1rem; } .offline-header nav { margin-left: auto; } .offline-header nav a { font-size: .8125rem; padding-inline: .6rem; } main { padding-top: 1.25rem; } .panel { padding: 1rem; } .choices { grid-template-columns: minmax(0, 1fr); gap: .8rem; } #start-download { width: 100%; } .section-heading { gap: .6rem; } .section-heading > button { font-size: .875rem; } }
+.episode-playback-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.75rem; }

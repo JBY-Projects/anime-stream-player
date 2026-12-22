@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#7048c7">
   <meta name="apple-mobile-web-app-title" content="Aniwatch">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/player.css?v=offline-v1">
+  <link rel="stylesheet" href="/player.css?v=episode-queue">
   <script src="/offline-register.js" defer></script>
 </head>
 <body>
@@ -153,6 +153,7 @@
           <button>Save</button>
         </form>
       </div>
+      <p class="queue-actions"><button id="queue-downloads" type="button" hidden>Download selected</button></p>
       <p id="episode-status" role="status"></p>
       <div id="eps"></div>
       <div id="episode-progress" aria-label="Episode watch status"></div>
@@ -420,6 +421,7 @@
     async function fetchStream(animeId, ep) {
       const v = document.getElementById("v");
       const requestId = ++streamRequest;
+      v.episodeControls?.setMarkers({});
       if (hls) { hls.destroy(); hls = null; }
 
       const type = document.getElementById("selType").value;
@@ -455,6 +457,7 @@
         const url = fullUrl(j.manifest);
         setStatus(`ep ${j.episode} | ${j.type.toUpperCase()} | ${j.server} | loading...`);
         populateSubtitles(j.subtitles || []);
+        v.episodeControls?.setMarkers(j.markers);
 
         v.onloadedmetadata = () => {
           if (requestId !== streamRequest) return;
@@ -529,6 +532,7 @@
     }
     const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
-  <script src="/library.js?v=offline-v1"></script>
+  <script src="/playback-progress.js" defer></script>
+  <script src="/library.js?v=episode-queue" defer></script>
 </body>
 </html>

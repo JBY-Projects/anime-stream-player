@@ -162,6 +162,13 @@ async function readApi(url) {
 let playback;
 let lastSave = 0;
 const media = document.getElementById("v");
+attachEpisodeControls(media, {
+  completed: () => savePlaybackProgress(true),
+  next: () => {
+    const next = document.getElementById("next-episode");
+    return next.hidden ? null : () => next.click();
+  },
+});
 
 let toastTimer;
 const toast = document.getElementById("toast");
@@ -185,7 +192,7 @@ async function refreshLibrary() {
   const response = await fetch("/api/library", { cache: "no-store" });
   if (response.status === 401) return location.assign("/login");
   if (!response.ok) throw new Error("Could not load your library.");
-  libraryState = await response.json();
+  libraryState = await reconcilePlaybackProgress() || await response.json();
   const tags = document.getElementById("save-tag");
   const selected = tags.value;
   tags.replaceChildren(...libraryState.tags.map(tag => new Option(tag)));
@@ -344,6 +351,12 @@ function renderContinueWatching() {
 
 const listPages = { episodes: 0, saved: 0, history: 0 };
 let pagedAnime = null;
+const downloadSelection = new Set();
+function downloadLink(episodes) {
+  return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, type: document.getElementById("selType").value });
+}
+const queueButton = document.getElementById("queue-downloads");
+queueButton.onclick = () => location.assign(downloadLink([...downloadSelection].sort((a, b) => Number(a) - Number(b))));
 
 function paginate(items, size, key, container, render) {
   const pages = Math.ceil(items.length / size);
@@ -425,6 +438,7 @@ function renderSeriesLibrary() {
   const title = currentTitle;
   if (pagedAnime !== anime) {
     pagedAnime = anime;
+    downloadSelection.clear();
     listPages.episodes = 0;
   }
   const entries = (libraryState?.history || []).filter(item => item.anime === anime);
@@ -461,6 +475,8 @@ function renderSeriesLibrary() {
     primary.append(libraryButton(label, () => start.click()));
   }
 
+  queueButton.hidden = activeView !== "series" || !downloadSelection.size;
+  queueButton.textContent = `Download selected (${downloadSelection.size})`;
   const progress = document.getElementById("episode-progress");
   progress.replaceChildren();
   const pagination = activeView === "series" ? paginate(buttons, 20, "episodes", progress, renderSeriesLibrary) : null;
@@ -489,7 +505,29 @@ function renderSeriesLibrary() {
     const info = document.createElement("div");
     info.className = "series-episode-info";
     info.append(play, status);
-    row.append(info, toggle);
+    const actions = document.createElement("div");
+    actions.className = "episode-actions";
+    const download = document.createElement("a");
+    download.href = downloadLink([episode]);
+    download.textContent = "Download";
+    download.setAttribute("aria-label", `Download episode ${episode}`);
+    const selection = document.createElement("input");
+    selection.type = "checkbox";
+    selection.checked = downloadSelection.has(episode);
+    selection.setAttribute("aria-label", `Select episode ${episode} for download`);
+    selection.onchange = () => {
+      if (selection.checked && downloadSelection.size >= 30) {
+        selection.checked = false;
+        libraryStatus("Select up to 30 episodes per queue.", "notice");
+        return;
+      }
+      if (selection.checked) downloadSelection.add(episode);
+      else downloadSelection.delete(episode);
+      queueButton.hidden = !downloadSelection.size;
+      queueButton.textContent = `Download selected (${downloadSelection.size})`;
+    };
+    actions.append(toggle, download, selection);
+    row.append(info, actions);
     progress.append(row);
   }
   if (pagination) progress.append(pagination.footer);
@@ -585,20 +623,21 @@ window.resumeProgress = (anime, episode) => {
 };
 
 function savePlaybackProgress(completed = false) {
-  if (!playback || !libraryState || !Number.isFinite(media.currentTime) || media.currentTime < 1) return;
+  if (!playback || !libraryState || !Number.isFinite(media.currentTime) || (!completed && media.currentTime < 1)) return;
   lastSave = Date.now();
   const previousEntry = libraryState.history.find(item => item.anime === playback.anime && item.episode === playback.episode);
-  const nearEnd = Number.isFinite(media.duration) && media.duration > 0 &&
-    media.currentTime >= media.duration * 0.95 && media.duration - media.currentTime <= 90;
+  const nearEnd = media.episodeControls.atOutro();
   const entry = {
     ...playback,
-    position: media.currentTime,
+    position: completed || media.ended || nearEnd || previousEntry?.completed ? 0 : media.currentTime,
+    playedAt: Date.now() / 1000,
     completed: Boolean(completed || media.ended || nearEnd || previousEntry?.completed),
     dismissed: previousEntry?.dismissed,
     poster: playback.poster || previousEntry?.poster,
   };
   const previous = libraryState.history.filter(item => item.anime !== entry.anime || item.episode !== entry.episode);
   libraryState.history = [entry, ...previous];
+  renderContinueWatching();
   return libraryWrite("progress", entry, true).catch(error => libraryStatus(error.message, "error"));
 }
 
@@ -614,6 +653,7 @@ media.addEventListener("timeupdate", () => {
 media.addEventListener("pause", () => savePlaybackProgress());
 media.addEventListener("ended", () => savePlaybackProgress(true));
 window.addEventListener("pagehide", () => savePlaybackProgress());
+window.addEventListener("online", () => refreshLibrary().catch(() => {}));
 refreshLibrary().catch(error => libraryStatus(error.message, "error"));
 
 document.getElementById("tag-filter").addEventListener("change", () => { listPages.saved = 0; renderLibrary(); });
