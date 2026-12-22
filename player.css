@@ -255,7 +255,7 @@ button:hover { border-color: var(--accent); }
 }
 @media (max-width: 45rem) {
   .brand { grid-template-columns: minmax(0, 1fr) auto; }
-  .brand nav { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .brand nav { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #logout { grid-column: 2; grid-row: 1; }
 }
 @media (min-width: 100rem) {
@@ -665,3 +665,12 @@ select {
 @media (max-width: 30rem) {
   .toast { inset-inline-start: max(.75rem, env(safe-area-inset-left, 0px)); inset-inline-end: max(.75rem, env(safe-area-inset-right, 0px)); max-inline-size: none; }
 }
+/* Device-local Downloads entry points. */
+.brand nav .downloads-link { display: grid; place-items: center; min-height: 44px; padding: .5rem .7rem; border: 1px solid transparent; border-radius: .55rem; text-decoration: none; color: inherit; }
+.brand nav .downloads-link:hover { border-color: var(--accent); }
+.offline-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--border); }
+.offline-tools > a { display: grid; place-items: center; min-height: 46px; padding: .55rem .85rem; border: 1px solid var(--border); border-radius: .65rem; color: var(--accent); text-decoration: none; font-size: .875rem; font-weight: 650; }
+.offline-tools > span { color: var(--muted); font-size: .8125rem; }
+.offline-login-link { text-align: center; margin: 1.25rem 0 0; }
+.offline-login-link a { display: inline-block; padding: .5rem; color: var(--accent); font-size: .875rem; }
+@media (max-width: 45rem) { .brand nav button, .brand nav .downloads-link { font-size: .8125rem; padding-inline: .2rem; } .offline-tools { align-items: stretch; flex-direction: column; } }

@@ -10,7 +10,8 @@
   <meta name="theme-color" content="#7048c7">
   <meta name="apple-mobile-web-app-title" content="Aniwatch">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/player.css?v=20261222-layout">
+  <link rel="stylesheet" href="/player.css?v=offline-v1">
+  <script src="/offline-register.js" defer></script>
 </head>
 <body class="auth-page">
   <main class="auth-card" aria-labelledby="auth-title">
@@ -36,6 +37,7 @@
     {% else %}
       <p class="auth-setup">Set the administrator password from the project terminal with <code>python -m flask --app app set-admin</code>.</p>
     {% endif %}
+    <p class="offline-login-link"><a href="/offline.html">Open saved downloads</a></p>
   </main>
   <script>
     document.querySelector("#toggle")?.addEventListener("click", event => {

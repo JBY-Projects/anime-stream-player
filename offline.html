@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Downloads · Aniwatch</title>
+  <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=1">
+  <link rel="manifest" href="/manifest.webmanifest?v=1">
+  <meta name="theme-color" content="#7048c7">
+  <meta name="apple-mobile-web-app-title" content="Aniwatch">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="/offline.css">
+  <script src="/offline-register.js" defer></script>
+  <script src="/vendor/hls-1.7.5.min.js" defer></script>
+  <script type="module" src="/offline-app.js"></script>
+</head>
+<body>
+  <header class="offline-header">
+    <a class="offline-brand" href="/"><img src="/icon.svg" width="36" height="36" alt="">Aniwatch</a>
+    <nav aria-label="Main navigation"><a href="/">Browse online</a><a href="/offline.html" aria-current="page">Downloads</a></nav>
+  </header>
+  <main>
+    <div class="page-heading"><div><p class="eyebrow">Your device library</p><h1>Downloads</h1><p>Save an episode now. Watch it later, even when your server is off.</p></div></div>
+    <p id="offline-message" class="notice" role="status" hidden></p>
+    <section class="panel" id="download-choice" aria-labelledby="choice-title" hidden>
+      <h2 id="choice-title">Save episode</h2><p id="choice-description"></p>
+      <button id="retry-source" type="button" hidden>Try source again</button>
+      <form id="download-form">
+        <div class="choices"><label>Quality<select id="download-quality" required></select></label><label>Subtitles<select id="download-subtitle"><option value="-1">None</option></select></label></div>
+        <p class="hint">One episode at a time. Keep Aniwatch open and this screen on until the download finishes.</p>
+        <button class="primary" id="start-download" type="submit" disabled>Download to this device</button>
+      </form>
+    </section>
+    <section class="panel" id="download-progress" aria-labelledby="progress-title" hidden>
+      <div class="section-heading"><h2 id="progress-title">Downloading</h2><button id="cancel-download" type="button">Cancel</button></div>
+      <progress id="download-meter" max="100" value="0" aria-label="Episode download progress"></progress>
+      <p id="download-progress-text" role="status" aria-live="polite">Preparing episode…</p>
+      <p class="hint">Leaving the app or locking your phone may interrupt the download.</p>
+    </section>
+    <section class="panel" id="offline-player-section" aria-labelledby="offline-player-title" hidden>
+      <div class="section-heading"><div><p class="eyebrow">Playing from this device</p><h2 id="offline-player-title" tabindex="-1"></h2></div><button id="close-offline-player" type="button">Close</button></div>
+      <video id="offline-video" controls playsinline preload="metadata"></video>
+      <p id="offline-player-error" role="alert" hidden></p>
+    </section>
+    <section aria-labelledby="saved-downloads-title">
+      <div class="section-heading"><h2 id="saved-downloads-title">Saved episodes</h2><button id="refresh-downloads" type="button">Refresh</button></div>
+      <div id="saved-downloads" class="download-grid" aria-busy="true"></div>
+    </section>
+    <section class="storage-panel" aria-label="Device storage"><p id="storage-summary">Checking device storage…</p><button id="protect-downloads" type="button">Keep downloads longer</button><p id="storage-persistence" class="hint"></p></section>
+    <footer><p>Downloads belong to this browser on this device. Safari and a home-screen installation may have separate storage. Signing out does not erase downloads; remove them before sharing your device.</p><p>Browser storage can be cleared or removed when space is low. Only a verified, complete episode is marked Ready offline.</p></footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Offline download integration checks</title>
+<h1>Disposable offline fixture tests</h1><p>This origin uses generated test media and no real account data.</p>
+<button id="run">Run offline checks</button><pre id="results"></pre><video id="video" controls muted playsinline width="320"></video>
+<script src="/vendor/hls-1.7.5.min.js"></script>
+<script src="/offline-register.js"></script>
+<script type="module">
+import { prepareOffline, resolveDownload, saveDownload, listDownloads, reconcileDownloads, verifyDownload, removeDownload, packagePath } from '/offline-store.mjs';
+const output = document.getElementById('results');
+const log = text => output.textContent += text + '\n';
+const assert = (value, text) => { if (!value) throw new Error(text); log('PASS ' + text); };
+document.getElementById('run').onclick = async () => {
+  document.getElementById('run').disabled = true;
+  try {
+    await prepareOffline();
+    assert(Boolean(navigator.serviceWorker.controller), 'service worker controls this origin');
+    for (const record of await listDownloads()) await removeDownload(record.id);
+    const item = { anime: '1', episode: '1', title: 'Offline test episode', type: 'sub' };
+    const plan = await resolveDownload(item);
+    const ready = await saveDownload(item, plan, { quality: 0, subtitle: 0 }, () => {}, new AbortController().signal);
+    assert(ready.status === 'ready' && await verifyDownload(ready), 'complete media package verified');
+    assert(ready.required.some(path => path.endsWith('/audio.m3u8')) && ready.subtitle, 'separate audio and chosen subtitles saved');
+    const cache = await caches.open('aniwatch-media-' + ready.id);
+    const path = ready.required.find(path => path.endsWith('.bin'));
+    const response = await fetch(path, { headers: { Range: 'bytes=0-9' } });
+    assert(response.status === 206 && (await response.arrayBuffer()).byteLength === 10, 'service worker serves cached byte ranges');
+    const bad = await fetch(path, { headers: { Range: 'bytes=999999999-' } });
+    assert(bad.status === 416, 'invalid media range rejected');
+    const video = document.getElementById('video');
+    const hls = new Hls(); hls.loadSource(packagePath(ready.id)); hls.attachMedia(video);
+    await Promise.race([new Promise(resolve => video.addEventListener('loadedmetadata', resolve, { once: true })), new Promise((_, reject) => setTimeout(() => reject(new Error('playback metadata timed out')), 15000))]);
+    await video.play();
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    assert(video.currentTime > 0 && video.videoWidth > 0, 'saved video plays through local package URLs');
+    video.pause(); hls.destroy();
+    const controller = new AbortController(); let canceled = false;
+    try { await saveDownload({ ...item, episode: '2' }, plan, { quality: 0, subtitle: -1 }, r => { if (r.completed === 1) controller.abort(); }, controller.signal); }
+    catch { canceled = true; }
+    const records = await listDownloads();
+    assert(canceled && records.some(r => r.status === 'canceled' && r.bytes === 0 && r.required.length === 0), 'cancellation cleans partial media');
+    let unlock; const hold = navigator.locks.request('aniwatch-download', async () => new Promise(resolve => { unlock = resolve; }));
+    while (!unlock) await new Promise(resolve => setTimeout(resolve, 10));
+    let blocked = false;
+    try { await saveDownload(item, plan, { quality: 0, subtitle: -1 }, () => {}, new AbortController().signal); } catch { blocked = true; }
+    unlock(); await hold; assert(blocked, 'second concurrent download refused');
+    const corrupt = await saveDownload({ ...item, episode: '3' }, plan, { quality: 0, subtitle: -1 }, () => {}, new AbortController().signal);
+    await (await caches.open('aniwatch-media-' + corrupt.id)).delete(corrupt.required[0]);
+    assert((await reconcileDownloads()).some(r => r.id === corrupt.id && r.status === 'missing'), 'evicted media is marked missing');
+    await removeDownload(corrupt.id);
+    assert(!(await listDownloads()).some(r => r.id === corrupt.id), 'remove clears local package');
+    log('ALL CHECKS PASSED. Stop the fixture server, then open /offline.html and play Episode 1 to verify full offline launch.');
+  } catch (error) { log('FAIL ' + error.stack); }
+  finally { document.getElementById('run').disabled = false; }
+};
+</script>

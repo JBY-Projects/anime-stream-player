@@ -51,4 +51,57 @@ provide the Aniwatch manifest and purple play icon. Apple uses the 180px
 touch icon; Android uses the 192/512px manifest icons with mask-safe artwork.
 If an existing shortcut still shows its old image, remove that shortcut and
 add it again from the refreshed site. This does not delete server-side My
-List or history. Installation does not enable offline streaming.
+List or history. Installation alone does not download episodes.
+
+## Offline episodes
+
+Open an episode online and select **Download episode**. Downloads opens on
+this same browser/device with quality and subtitle selection. Keep that page
+open and the device awake until it reports **Ready offline**. Only one active
+download is allowed across tabs. Cancellation removes partial media; closing
+or suspending the page may interrupt a download and require trying again.
+
+The Downloads page stores complete media packages in device-local Cache
+Storage. A service worker serves only those local media URLs and the public
+offline viewer, including byte-range requests needed by media playback.
+Normal authenticated pages and API responses are never cached by it. When
+the server cannot be reached, opening the app root falls back to Downloads.
+Saved episodes play without a server session, internet, or Tailscale. Local
+resume progress stays on that device and does not sync into server History.
+
+This first version supports completed, unencrypted HLS playlists, TS or
+fMP4 initialization/media segments, a default separate audio rendition, and
+selected external WebVTT subtitles. Live, protected, variable/byte-range
+playlist formats are rejected clearly. There is a 2 GB per-episode limit
+and a 128 MB per-resource memory limit. Unsupported codecs may require a
+different source or device. No keys or protected media are processed for
+offline saving.
+
+The browser can evict website storage; persistent storage is requested but
+not guaranteed. Downloads checks required files before marking an episode
+ready and again before playback. Missing media is labeled for re-download.
+The storage panel shows approximate site capacity and saved media size.
+Removal affects only the local copy. Signing out does not delete downloads;
+anyone using this browser profile can open them. Safari and a home-screen
+installation may keep separate storage, so download in the one you will use
+offline. Do not clear website data if you want to keep saved episodes.
+
+The vendored hls.js 1.7.5 build and its license are under `vendor/`. Safari
+uses native HLS where available; other supported browsers use the local
+HLS.js build. There are no CDN dependencies in the offline viewer.
+
+### Offline regression checks
+
+Run `node --test tests/offline-core.test.mjs` for playlist planning, dependency
+rewriting, unsupported-source rejection, and range parsing. For browser tests,
+generate six seconds of local video/audio HLS fixtures using ffmpeg under the
+ignored `instance/offline-fixtures/` directory, then run
+`.venv/Scripts/python.exe tests/offline_fixture_server.py` and open
+`http://127.0.0.1:8095/test`. The fixture server is loopback-only and does not
+load the production app, database, credentials, or source content.
+
+Browser checks cover audio/subtitle saving, byte ranges, local playback,
+cancellation cleanup, single-download locking, missing-file detection, and
+removal. Stop that fixture server and open its root again to verify cached
+Downloads launch and playback with no server. Actual iPhone Safari and
+home-screen offline playback still need a physical-device check.

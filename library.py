@@ -107,9 +107,14 @@ def install_library(app):
     def player():
         return send_from_directory(app.root_path, "player.html")
 
-    @app.get('/<any("player.css","library.js","icon.svg","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest"):asset>')
+    @app.get('/<any("player.css","library.js","icon.svg","apple-touch-icon.png","icon-192.png","icon-512.png","manifest.webmanifest","offline.html","offline.css","offline-app.js","offline-core.mjs","offline-store.mjs","offline-register.js","offline-sw.js"):asset>')
+    @app.get('/vendor/<any("hls-1.7.5.min.js","hls-LICENSE.txt"):asset>')
     def player_asset(asset):
-        return send_from_directory(app.root_path, asset)
+        directory = Path(app.root_path) / "vendor" if request.path.startswith("/vendor/") else app.root_path
+        response = send_from_directory(directory, asset)
+        if asset == "offline-sw.js":
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     def text(data, name, limit):
         value = data.get(name)

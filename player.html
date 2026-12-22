@@ -10,7 +10,8 @@
   <meta name="theme-color" content="#7048c7">
   <meta name="apple-mobile-web-app-title" content="Aniwatch">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/player.css?v=20261222-layout">
+  <link rel="stylesheet" href="/player.css?v=offline-v1">
+  <script src="/offline-register.js" defer></script>
 </head>
 <body>
 
@@ -23,6 +24,7 @@
       <button type="button" data-view="browse">Browse</button>
       <button type="button" data-view="saved">My List</button>
       <button type="button" data-view="history">History</button>
+      <a class="downloads-link" href="/offline.html">Downloads</a>
     </nav>
     <button type="button" id="logout">Sign out</button>
   </header>
@@ -139,6 +141,7 @@
         </select>
       </div>
       </div>
+      <div class="offline-tools"><a id="download-episode" href="/offline.html">Download episode</a><span>Save on this device for offline viewing</span></div>
     </div>
   </section>
     <section class="episodes panel">
@@ -157,7 +160,7 @@
     </section>
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <script src="/vendor/hls-1.7.5.min.js"></script>
   <script>
     const API = "";
     let currentTitle = "";
@@ -425,6 +428,9 @@
 
       const params = new URLSearchParams({ ep: String(ep), type });
       if (server) params.set("server", server);
+      const downloadQuery = new URLSearchParams({ anime: String(animeId), episode: String(ep), title: currentTitle, type });
+      if (server) downloadQuery.set("server", server);
+      document.getElementById("download-episode").href = "/offline.html?" + downloadQuery;
 
       try {
         const j = await readApi(`${API}/api/anime/${animeId}/stream?${params}`);
@@ -523,6 +529,6 @@
     }
     const episodeStatus = message => document.getElementById("episode-status").textContent = message;
   </script>
-  <script src="/library.js?v=20261222-layout"></script>
+  <script src="/library.js?v=offline-v1"></script>
 </body>
 </html>
