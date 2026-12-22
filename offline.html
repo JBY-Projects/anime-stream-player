@@ -23,6 +23,7 @@
   </header>
   <main>
     <div class="page-heading"><h1>Downloads</h1><p>Watch episodes saved on this device.</p></div>
+    <button id="play-after-removal" class="primary" type="button" hidden>Play next download</button>
     <p id="offline-message" class="notice" role="status" hidden></p>
     <section class="panel" id="download-choice" aria-labelledby="choice-title" hidden>
       <h2 id="choice-title">Save episode</h2><p id="choice-description"></p>
@@ -64,6 +65,13 @@
       </div>
       <p id="storage-persistence" class="hint" role="status"></p>
       <button id="protect-downloads" type="button" hidden>Request storage protection</button>
+      <div class="storage-preference">
+        <label for="remove-after-watching">
+          <input type="checkbox" id="remove-after-watching" aria-describedby="remove-after-watching-help">
+          <span>Remove after watching offline</span>
+        </label>
+        <p id="remove-after-watching-help" class="hint">Frees space when a downloaded episode reaches the end. Watch history is kept.</p>
+      </div>
     </section>
     <footer><p>Downloads stay in this browser after sign-out. Safari and the home-screen app may store separate copies.</p></footer>
   </main>

@@ -4,6 +4,23 @@ const $ = id => document.getElementById(id);
 let candidate, plan, activeController, resolveController, current, hls, progressTime = 0;
 let refreshing = false;
 const video = $('offline-video');
+const autoRemove = $('remove-after-watching');
+const nextAfterRemoval = $('play-after-removal');
+const cleanupPreference = 'aniwatch-remove-after-offline-playback';
+try { autoRemove.checked = localStorage.getItem(cleanupPreference) === 'true'; }
+catch { autoRemove.disabled = true; }
+autoRemove.addEventListener('change', () => {
+  try {
+    localStorage.setItem(cleanupPreference, String(autoRemove.checked));
+    message(autoRemove.checked ? 'Finished offline episodes will be removed from this device.' : 'Finished offline episodes will stay on this device.');
+  } catch {
+    autoRemove.checked = false;
+    message('The browser could not save this setting.');
+  }
+});
+window.addEventListener('storage', event => {
+  if (event.key === cleanupPreference) autoRemove.checked = event.newValue === 'true';
+});
 let queuedEpisodes = [];
 let serverHistory = [];
 let seriesPosters = new Map();
@@ -65,7 +82,7 @@ async function syncProgress() {
 }
 function saveOfflineProgress() {
   const record = current;
-  if (!record || !Number.isFinite(video.currentTime) || (!record.watched && video.currentTime < 1)) return;
+  if (!record || record.removing || !Number.isFinite(video.currentTime) || (!record.watched && video.currentTime < 1)) return;
   void savePosition(record, video.currentTime, record.watched).then(syncProgress).catch(() => {});
 }
 const bytes = size => size >= 1024 ** 3 ? `${(size / 1024 ** 3).toFixed(2)} GB` : `${(size / 1024 ** 2).toFixed(1)} MB`;
@@ -338,6 +355,7 @@ async function play(record) {
   await prepareOffline();
   if (!await verifyDownload(record)) { await refresh(); throw new Error('Some download files are missing. Download this episode again.'); }
   closePlayer();
+  nextAfterRemoval.hidden = true;
   const entry = serverHistory.find(entry => episodeMatch(entry, record.item));
   if (entry?.completed || entry?.updated > (record.playedAt || 0)) {
     record = { ...record, position: entry.completed ? 0 : entry.position, watched: Boolean(entry.completed || record.watched) };
@@ -371,6 +389,29 @@ video.addEventListener('timeupdate', () => {
   if (current && Date.now() - progressTime > 5000) { progressTime = Date.now(); saveOfflineProgress(); }
 });
 video.addEventListener('pause', () => { saveOfflineProgress(); });
+video.addEventListener('ended', async () => {
+  const record = current;
+  if (!record || !autoRemove.checked || record.removing) return;
+  record.removing = true;
+  record.watched = true;
+  const next = offlineNext;
+  try {
+    // Record completion locally before releasing the downloaded media.
+    await savePosition(record, 0, true);
+    if (current === record) closePlayer();
+    void syncProgress();
+    await removeDownload(record.id, { wait: true });
+    await refresh();
+    message(`Episode ${record.item.episode} finished. Its download was removed from this device.`);
+    if (next && !current) {
+      nextAfterRemoval.onclick = () => play(next).catch(error => message(error.message));
+      nextAfterRemoval.hidden = false;
+    }
+  } catch {
+    record.removing = false;
+    message('The finished episode could not be removed automatically. You can remove it from Downloads.');
+  }
+});
 $('close-offline-player').addEventListener('click', closePlayer);
 $('refresh-downloads').addEventListener('click', () => refresh().catch(error => message(error.message)));
 protectionButton.addEventListener('click', async () => {
@@ -397,6 +438,7 @@ window.addEventListener('online', () => { void syncProgress().then(refresh); });
 
 async function init() {
   if (!supportsDownloads()) {
+    autoRemove.disabled = true;
     message('Offline downloads are unavailable in this browser. Use a current Safari or Chrome browser with website storage enabled.');
     $('saved-downloads').textContent = 'Local downloads cannot be accessed in this browser.';
     $('storage-available').textContent = 'Device storage is unavailable.';

@@ -67,9 +67,9 @@ export async function reconcileDownloads() {
   });
 }
 
-export async function removeDownload(id) {
+export async function removeDownload(id, { wait = false } = {}) {
   // Serialized with saving so one tab cannot remove another tab's active package.
-  return navigator.locks.request(LOCK, { ifAvailable: true }, async lock => {
+  return navigator.locks.request(LOCK, { ifAvailable: !wait }, async lock => {
     if (!lock) throw new Error('Cancel the active download before removing a saved episode.');
     await caches.delete(MEDIA_PREFIX + id);
   });
