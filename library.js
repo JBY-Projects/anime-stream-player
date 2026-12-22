@@ -355,13 +355,35 @@ const downloadSelection = new Set();
 function downloadLink(episodes) {
   return "/offline.html?" + new URLSearchParams({ anime: String(currentAnimeId), episode: episodes.join(","), title: currentTitle, type: document.getElementById("selType").value });
 }
+const episodeIconPaths = {
+  watched: "M5 12l4 4L19 6",
+  unwatched: "M3 12a9 9 0 1 1 9 9M3 12V6m0 6h6",
+  download: "M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4",
+  select: "M9 6h11M9 12h11M9 18h11M3 6l1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2",
+  close: "m6 6 12 12M6 18 18 6",
+};
+function setEpisodeIcon(control, icon, label) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const path = document.createElementNS(ns, "path");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  path.setAttribute("d", episodeIconPaths[icon]);
+  svg.append(path);
+  control.replaceChildren(svg);
+  control.classList.add("episode-icon");
+  control.title = label;
+  control.setAttribute("aria-label", label);
+}
 let selectingDownloads = false;
 const queueButton = document.getElementById("queue-downloads");
 const selectionToggle = document.getElementById("toggle-selection");
 const selectionCount = document.getElementById("selection-count");
 function updateEpisodeToolbar(show) {
   document.getElementById("episode-toolbar").hidden = !show;
-  selectionToggle.textContent = selectingDownloads ? "Cancel selection" : "Select episodes";
+  setEpisodeIcon(selectionToggle, selectingDownloads ? "close" : "select", selectingDownloads ? "Cancel selection" : "Select episodes");
+  setEpisodeIcon(queueButton, "download", `Download selected episodes (${downloadSelection.size})`);
   selectionToggle.setAttribute("aria-pressed", String(selectingDownloads));
   selectionCount.hidden = queueButton.hidden = !selectingDownloads;
   selectionCount.textContent = `${downloadSelection.size} selected`;
@@ -517,7 +539,7 @@ function renderSeriesLibrary() {
         { anime, episode, title, position: entry?.position ?? 0, completed: true },
         entry?.completed ? "Episode marked unwatched." : "Episode marked watched.");
     });
-    toggle.setAttribute("aria-label", toggle.textContent + " · Episode " + episode);
+    setEpisodeIcon(toggle, entry?.completed ? "unwatched" : "watched", toggle.textContent + " · Episode " + episode);
     const info = document.createElement("div");
     info.className = "series-episode-info";
     info.append(play, status);
@@ -525,8 +547,7 @@ function renderSeriesLibrary() {
     actions.className = "episode-actions";
     const download = document.createElement("a");
     download.href = downloadLink([episode]);
-    download.textContent = "Download";
-    download.setAttribute("aria-label", `Download episode ${episode}`);
+    setEpisodeIcon(download, "download", `Download episode ${episode}`);
     const selection = document.createElement("input");
     selection.type = "checkbox";
     selection.checked = downloadSelection.has(episode);

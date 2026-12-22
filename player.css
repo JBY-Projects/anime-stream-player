@@ -705,3 +705,19 @@ select {
 @media (max-width:25rem) {
   #queue-downloads { width:100%; }
 }
+/* Equal-sized episode controls with a full touch target. */
+#episode-progress .episode-icon, .queue-actions .episode-icon {
+  display:inline-grid; place-items:center; flex:none;
+  width:44px; min-width:44px; min-height:44px; padding:0;
+}
+.episode-icon svg {
+  width:20px; height:20px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+.queue-actions #queue-downloads { width:44px; }
+.queue-actions:has(#selection-count[hidden]) { padding:0; background:transparent; border:0; }
+.queue-actions button[aria-pressed="true"] { border-color:var(--accent); }
+@media (max-width:45rem) {
+  #episode-progress > .episode-row:has(.episode-actions) { grid-template-columns:minmax(0,1fr) auto; }
+  .episode-actions { padding-bottom:0; flex-wrap:nowrap; }
+}
