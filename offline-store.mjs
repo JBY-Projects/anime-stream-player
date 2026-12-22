@@ -46,16 +46,17 @@ export async function listDownloads() {
 export async function verifyDownload(record) {
   const cache = await caches.open(MEDIA_PREFIX + record.id);
   if (!record.required?.length) return false;
-  for (const path of record.required) if (!await cache.match(path)) return false;
-  return true;
+  const paths = new Set((await cache.keys()).map(request => new URL(request.url).pathname));
+  return record.required.every(path => paths.has(path));
 }
 
-export async function reconcileDownloads() {
+export async function reconcileDownloads({ verifyMedia = true } = {}) {
   return navigator.locks.request(LOCK, { ifAvailable: true }, async lock => {
     const records = await listDownloads();
     for (const record of records) {
-      if (record.status === 'ready' && !await verifyDownload(record)) {
+      if (verifyMedia && record.status === 'ready' && !await verifyDownload(record)) {
         record.status = 'missing'; record.message = 'Some files were removed from this device. Download the episode again.';
+        continue; // Keep cached files intact if storage is partially unavailable.
       } else if (lock && record.status === 'downloading') {
         record.status = 'interrupted'; record.message = 'The download stopped before it finished. Keep Aniwatch open and try again.';
       } else continue;

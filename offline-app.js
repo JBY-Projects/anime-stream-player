@@ -128,14 +128,30 @@ async function storageSummary(records = downloadRecords) {
   else showStorageProtection(persisted === false ? 'standard' : 'unknown');
 }
 
+async function withStorageTimeout(promise) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Device storage is taking too long to respond. Tap Refresh to try again.')), 12000);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
 async function refresh() {
   if (refreshing || !supportsDownloads()) return;
   refreshing = true;
   try {
-      downloadRecords = (activeController ? await listDownloads() : await reconcileDownloads())
+    downloadRecords = (await withStorageTimeout(activeController ? listDownloads() : reconcileDownloads({ verifyMedia: false })))
       .filter(record => record.id !== activeController?.downloadId);
     renderDownloads();
-    await storageSummary();
+    await withStorageTimeout(storageSummary()).catch(() => {
+      $('storage-available').textContent = 'The browser has not reported available space.';
+      showStorageProtection('unknown');
+    });
+  } catch (error) {
+    $('saved-downloads').setAttribute('aria-busy', 'false');
+    if (!downloadRecords.length) $('saved-downloads').textContent = 'Downloads could not be listed. Refresh to retry.';
+    throw error;
   } finally { refreshing = false; }
 }
 
@@ -353,7 +369,12 @@ function closePlayer() {
 
 async function play(record) {
   await prepareOffline();
-  if (!await verifyDownload(record)) { await refresh(); throw new Error('Some download files are missing. Download this episode again.'); }
+  if (!await withStorageTimeout(verifyDownload(record))) {
+    record.status = 'missing';
+    record.message = 'Some download files are missing. Download this episode again.';
+    renderDownloads();
+    throw new Error(record.message);
+  }
   closePlayer();
   nextAfterRemoval.hidden = true;
   const entry = serverHistory.find(entry => episodeMatch(entry, record.item));
@@ -434,7 +455,7 @@ protectionButton.addEventListener('click', async () => {
 });
 window.addEventListener('beforeunload', event => { if (activeController) { event.preventDefault(); event.returnValue = ''; } });
 window.addEventListener('pagehide', () => { activeController?.abort(); saveOfflineProgress(); });
-window.addEventListener('online', () => { void syncProgress().then(refresh); });
+window.addEventListener('online', () => { void syncProgress().then(refresh).catch(() => {}); });
 
 async function init() {
   if (!supportsDownloads()) {
@@ -447,9 +468,8 @@ async function init() {
     $('saved-downloads').setAttribute('aria-busy', 'false'); $('protect-downloads').disabled = true; return;
   }
   try {
-    await prepareOffline();
-    void syncProgress().then(refresh);
     await refresh();
+    void syncProgress().then(refresh).catch(() => {});
     const query = new URLSearchParams(location.search);
     if (query.has('play')) {
       const record = downloadRecords.find(item => item.id === query.get('play') && item.status === 'ready');
